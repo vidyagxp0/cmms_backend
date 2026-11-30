@@ -89,21 +89,69 @@ class ActivityNotificationService
         87, 88, 94, 95, 96, 101, 102,
     ];
 
-    /* call after a record is created: notifies every initiator, closed when the record leaves its first stage */
-    public static function notifyCreated(Model $record): void
+    /* notify all the users sharing the same role as the initiator */
+    public static function notifyCreated(Model $record, int $initiatorId): void
     {
         try {
             $record->loadMissing(['process', 'stage']);
+
             if (!$record->stage) {
                 return;
             }
-            $performedBy = Auth::user();
-            foreach (self::findUsers([self::INITIATOR]) as $user) {
-                self::deliver(self::KIND_CREATED, $user, self::INITIATOR, $record, null, $performedBy, null);
+
+            $initiator = User::with('roles')->find($initiatorId);
+
+            if (!$initiator) {
+                \Log::warning('CREATION NOTIFICATION: Initiator not found', [
+                    'initiator_id' => $initiatorId,
+                    'record_id' => $record->getKey(),
+                ]);
+
+                return;
+            }
+
+            $roles = self::resolveCreatorRoles($initiator);
+
+            if (empty($roles)) {
+                return;
+            }
+
+            foreach (self::findUsers($roles) as $user) {
+                $role = $user->roles
+                    ->pluck('name')
+                    ->intersect($roles)
+                    ->first();
+
+                if (!$role) {
+                    continue;
+                }
+
+                self::deliver(
+                    self::KIND_CREATED,
+                    $user,
+                    $role,
+                    $record,
+                    null,
+                    $initiator,
+                    null
+                );
             }
         } catch (\Throwable $e) {
-            self::logError('ACTIVITY NOTIFICATION ERROR', $e);
+            self::logError('CREATION NOTIFICATION ERROR', $e);
         }
+    }
+
+    /* role names of the user creating the record; falls back to Initiator when there is no logged-in user (jobs, seeders) */
+    private static function resolveCreatorRoles(User $initiator): array
+    {
+        $initiator->loadMissing('roles');
+
+        return $initiator->roles
+            ->pluck('name')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /* call after a stage move is committed: closes the work of the stage that was left, then notifies the next roles */
