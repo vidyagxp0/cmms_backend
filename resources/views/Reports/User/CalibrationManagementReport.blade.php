@@ -280,6 +280,17 @@
             color: #2a3a4d;
         }
 
+        /* ---------- remarks ---------- */
+        .remarks-pass {
+            color: #23734d;
+            font-weight: bold;
+        }
+
+        .remarks-fail {
+            color: #b91c1c;
+            font-weight: bold;
+        }
+
         /* ---------- attachments ---------- */
         .attachment-item {
             margin: 0 0 2px 0;
@@ -302,6 +313,7 @@
             display: table-header-group;
         }
 
+        /* ---------- e-signature ---------- */
         .esign-table {
             width: 100%;
             border-collapse: collapse;
@@ -353,7 +365,6 @@
 
         .esign-section {
             padding: 20px 24px 0 24px;
-            /* top right bottom left */
         }
 
         .section-title {
@@ -427,13 +438,13 @@
                     $tabTitle = $tab['tab_title'] ?? '-';
                 @endphp
 
-                {{-- tab title uses the same heading style as sections --}}
+                {{-- tab title --}}
                 <div class="section-heading">{{ $tabTitle }}</div>
 
                 @foreach($tab['sections'] ?? [] as $section)
                     @if(!empty($section['fields']))
                         <div class="section">
-                            {{-- skip the section heading when it only repeats the tab title --}}
+                            {{-- skip heading when same as tab title --}}
                             @if(strcasecmp(trim($section['title'] ?? ''), trim($tabTitle)) !== 0)
                                 <div class="section-heading">{{ $section['title'] ?? '-' }}</div>
                             @endif
@@ -499,7 +510,32 @@
                     @endif
                 @endforeach
 
-                {{-- normal comments and attachment stay before the calibration grids --}}
+                {{-- remarks (pass / fail) above comments --}}
+                @if($tabTitle === 'General Information' && !empty($remarksRow))
+                    @php
+                        $remarksValue = $remarksRow['value'] ?? '-';
+                        $remarksClass = match (strtolower(trim((string) $remarksValue))) {
+                            'pass' => 'remarks-pass',
+                            'fail' => 'remarks-fail',
+                            default => '',
+                        };
+                    @endphp
+
+                    <div class="review-row-section">
+                        <table class="review-row-table">
+                            <tbody>
+                                <tr>
+                                    <td class="review-label">{{ $remarksRow['label'] ?? 'Remarks' }}</td>
+                                    <td class="review-value" colspan="3">
+                                        <span class="{{ $remarksClass }}">{{ strtoupper($remarksValue) }}</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+
+                {{-- comments and attachment before calibration grids --}}
                 @if($tabTitle === 'General Information' && !empty($commentsRow))
                     @php
                         $comment = $commentsRow['comment'] ?? [];
@@ -562,7 +598,7 @@
 
                             @if(!empty($rows))
                                 @php
-                                    /* columns taken from first row, grouped like the form */
+                                    /* columns from first row, grouped like the form */
                                     $masterReadingColumns = [];
                                     $unitReadingColumns = [];
                                     $errorColumns = [];
@@ -600,9 +636,9 @@
                                                 <th colspan="{{ count($unitReadingColumns) }}">Unit Under Calibration Readings in</th>
                                             @endif
 
-                                            @if(!empty($errorColumns))
-                                                <th colspan="{{ count($errorColumns) }}">Error in</th>
-                                            @endif
+                                            @foreach($errorColumns as $errorColumn)
+                                                <th>{{ $errorColumn['label'] }}</th>
+                                            @endforeach
                                         </tr>
                                     </thead>
 
@@ -704,7 +740,7 @@
 
                 @endif
 
-                {{-- HOD and QA review rows appear after all calibration grids --}}
+                {{-- HOD and QA review rows after grids --}}
                 @if($tabTitle === 'General Information' && !empty($reviewRows))
                     <div class="review-row-section">
                         @foreach($reviewRows as $reviewRow)
@@ -760,6 +796,7 @@
 
     </div>{{-- /page-wrap --}}
 
+    {{-- electronic signature history --}}
     <div class="esign-section">
         <div class="section-title">Electronic Signature History</div>
 
@@ -780,21 +817,13 @@
                 @forelse ($esign_history ?? [] as $index => $esign)
                     <tr>
                         <td>{{ $index + 1 }}</td>
-
                         <td>
-                            <span class="esign-status">
-                                {{ $esign['user_name'] ?? '-' }}
-                            </span>
+                            <span class="esign-status">{{ $esign['user_name'] ?? '-' }}</span>
                         </td>
-
                         <td>{{ $esign['activity_name'] ?? '-' }}</td>
-
                         <td>{{ $esign['from_stage'] ?? '-' }}</td>
-
                         <td>{{ $esign['to_stage'] ?? '-' }}</td>
-
                         <td>{{ $esign['comment'] ?? '-' }}</td>
-
                         <td>{{ $esign['performed_at'] ?? '-' }}</td>
                     </tr>
                 @empty
@@ -806,7 +835,6 @@
                 @endforelse
             </tbody>
         </table>
-
     </div>
 
 </body>

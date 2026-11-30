@@ -119,6 +119,9 @@ class CalibrationManagementReportService
                 'Attachment'
             );
 
+            /* remarks (pass / fail) */
+            $remarksRow = self::prepareReportFields(self::getFieldsByKeys($processFields, ['remarks']))[0] ?? null;
+
             $reviewRows = [
                 self::prepareReviewRow($processFields, 'implementorComments', 'implementorAttachment', 'HOD / Designee Comments', 'HOD / Designee Attachment'),
                 self::prepareReviewRow($processFields, 'qaReviewComments', 'qaReviewAttachment', 'QA Review Comments', 'QA Review Attachment'),
@@ -191,6 +194,7 @@ class CalibrationManagementReportService
 
                 'tabs' => $tabs,
                 'commentsRow' => $commentsRow,
+                'remarksRow' => $remarksRow,
                 'reviewRows' => $reviewRows,
 
                 /* calibrationResults, testResults = masterInstrumentsDetails */
@@ -391,14 +395,15 @@ class CalibrationManagementReportService
     {
         $result = [];
 
+        /* numbered (1, 2 ...) or single, decided for the whole grid so columns stay aligned */
+        $useMasterNumbered = self::gridHasNumberedValue($rows, '/^masterinstrumentreadings\d+$/i');
+        $useUnitNumbered = self::gridHasNumberedValue($rows, '/^unitundercalibrationreading\d+$/i');
+        $useErrorNumbered = self::gridHasNumberedValue($rows, '/^errorin\d+$/i');
+
         foreach ($rows as $row) {
             if (!is_array($row)) {
                 continue;
             }
-
-            /* if numbered fields (1, 2 ...) have data, show them and hide the single field; otherwise show the single field */
-            $useMasterNumbered = self::rowHasNumberedValue($row, '/^masterinstrumentreadings\d+$/i');
-            $useUnitNumbered = self::rowHasNumberedValue($row, '/^unitundercalibrationreading\d+$/i');
 
             $preparedRow = [];
 
@@ -430,6 +435,14 @@ class CalibrationManagementReportService
                     continue;
                 }
 
+                /* error in: numbered OR single */
+                if ($lowerKey === 'errorin' && $useErrorNumbered) {
+                    continue;
+                }
+                if (preg_match('/^errorin\d+$/i', $key) && !$useErrorNumbered) {
+                    continue;
+                }
+
                 $fieldValue = is_array($field) ? ($field['value'] ?? null) : $field;
                 $fieldLabel = self::formatGridColumnLabel($key, 'calibrationResults', is_array($field) ? ($field['label'] ?? null) : null);
 
@@ -437,7 +450,7 @@ class CalibrationManagementReportService
                     $group = 'Master Instrument Readings in';
                 } elseif (str_starts_with($lowerKey, 'unitundercalibrationreading') || str_starts_with($lowerKey, 'result')) {
                     $group = 'Unit Under Calibration Readings in';
-                } elseif ($lowerKey === 'error' || $lowerKey === 'errorin') {
+                } elseif ($lowerKey === 'error' || str_starts_with($lowerKey, 'errorin')) {
                     $group = 'Error in';
                 } else {
                     $group = null;
@@ -457,6 +470,18 @@ class CalibrationManagementReportService
         }
 
         return $result;
+    }
+
+    /* check if any row in the grid has a numbered value */
+    private static function gridHasNumberedValue($rows, $pattern)
+    {
+        foreach ($rows as $row) {
+            if (is_array($row) && self::rowHasNumberedValue($row, $pattern)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /* check if any numbered field (e.g. masterInstrumentReadings1) has a value */
@@ -543,6 +568,11 @@ class CalibrationManagementReportService
 
                 $fieldValue = is_array($field) ? ($field['value'] ?? null) : $field;
 
+                /* name column stores instrument id */
+                if (strtolower((string) $key) === 'name') {
+                    $fieldValue = self::resolveInstrumentName($fieldValue);
+                }
+
                 $preparedRow[$key] = [
 
                     'key' => $key,
@@ -600,21 +630,15 @@ class CalibrationManagementReportService
             $labels = [
 
                 'masterinstrumentreadings' => 'Master Instrument Readings in',
-
                 'masterinstrumentreadings1' => 'Master Instrument Readings 1',
-
                 'masterinstrumentreadings2' => 'Master Instrument Readings 2',
-
                 'unitundercalibrationreading' => 'Unit Under Calibration Readings in',
-
                 'unitundercalibrationreading1' => 'Unit Under Calibration Readings 1',
-
                 'unitundercalibrationreading2' => 'Unit Under Calibration Readings 2',
-
                 'errorin' => 'Error in',
-
                 'error' => 'Error',
-
+                'errorin1' => 'Error in 1',
+                'errorin2' => 'Error in 2',
             ];
 
             if (isset($labels[$lowerKey])) {
@@ -805,23 +829,7 @@ class CalibrationManagementReportService
 
             } elseif ($key === 'instrumentName') {
 
-                if (is_numeric($value) && $value !== '') {
-
-                    $equipment = InstrumentMaster::find($value);
-
-                    if ($equipment) {
-
-                        $value = $equipment->name;
-
-                    }
-
-                }
-
-                if ($value === null || $value === '') {
-
-                    $value = '-';
-
-                }
+                $value = self::resolveInstrumentName($value);
 
             } elseif (is_array($value)) {
 
@@ -861,6 +869,26 @@ class CalibrationManagementReportService
 
         return $result;
 
+    }
+
+    /* instrument id to instrument name */
+    private static function resolveInstrumentName($value)
+    {
+        if (!is_numeric($value)) {
+            return $value;
+        }
+
+        static $cache = [];
+
+        if (!array_key_exists($value, $cache)) {
+            $instrument = InstrumentMaster::find((int) $value);
+
+            $cache[$value] = $instrument
+                ? ($instrument->instrument_name ?? $instrument->name ?? $value)
+                : $value;
+        }
+
+        return $cache[$value];
     }
 
     /* safe report date */

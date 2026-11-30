@@ -13,13 +13,13 @@ use Illuminate\Support\Arr;
 class CalibrationReportService
 {
     /* process_data keys that store a department id (shown as department name in the report) */
-    private const DEPARTMENT_ID_KEYS = ['user_dept_selected_department'];
+    private const DEPARTMENT_ID_KEYS = ['user_dept_selected_department', 'master_department'];
 
-    /*
-     * Instrument table columns: report column => candidate grid keys (case-insensitive).
-     * 'pattern' is a fallback regex on the grid key, 'date' formats the value as dd-mm-yyyy.
-     * If a column ever shows "-", add the real grid key name to its 'keys' list.
-     */
+    /* report labels that differ from the form labels */
+    private const FIELD_LABELS = [
+        'master_department' => 'Department',
+    ];
+
     private const GRID_COLUMNS = [
         'instrument_name' => ['keys' => ['equipmentInstrumentName', 'instrumentName', 'equipmentName']],
         'instrument_id' => ['keys' => ['equipmentInstrumentId', 'instrumentId', 'instrument_id_no']],
@@ -70,7 +70,7 @@ class CalibrationReportService
             ]);
 
             $calibrationFields = self::prepareReportFields(
-                self::getFieldsByKeys($processFields, ['year', 'block', 'area'])
+                self::getFieldsByKeys($processFields, ['year', 'block', 'area', 'instrumentType', 'master_department'])
             );
 
             /* each group is rendered as its own block under the instrument table */
@@ -156,7 +156,7 @@ class CalibrationReportService
 
             $processFields[$key] = [
                 'key' => $key,
-                'label' => $field['label'] ?? self::formatFieldLabel($key),
+                'label' => self::FIELD_LABELS[$key] ?? $field['label'] ?? self::formatFieldLabel($key),
                 'value' => self::isAttachmentKey($key)
                     ? self::getAttachmentsByField($recordAttachments, $key)
                     : ($field['value'] ?? null),
