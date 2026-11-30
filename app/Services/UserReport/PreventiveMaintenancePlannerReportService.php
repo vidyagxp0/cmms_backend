@@ -7,22 +7,18 @@ use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class PreventiveMaintenancePlannerReportService
 {
-    /*
-     * equipment printed per page of the planner grid (each equipment has a Planned and an Executed row):
-     * - page 1 shares the page with General Information, so it holds fewer equipment
-     * - every following page holds EQUIPMENT_PER_PAGE equipment (the last page holds the remainder)
-     */
-    private const FIRST_PAGE_EQUIPMENT = 8;
-    private const EQUIPMENT_PER_PAGE = 20;
+    /* max comment length */
+    private const COMMENT_LIMIT = 150;
 
-    /* shown in the header row when process_data has no documentNumber / documentType */
+    /* header defaults */
     private const DEFAULT_DOCUMENT_NUMBER = '-';
     private const DEFAULT_DOCUMENT_TYPE = '-';
 
-    /* month columns of the planner */
+    /* planner months */
     private const MONTHS = [
         'Jan' => 'January',
         'Feb' => 'February',
@@ -38,7 +34,7 @@ class PreventiveMaintenancePlannerReportService
         'Dec' => 'December',
     ];
 
-    /* generate preventive maintenance planner report */
+    /* generate report */
     public static function generateReport($id)
     {
         try {
@@ -61,7 +57,7 @@ class PreventiveMaintenancePlannerReportService
                 ];
             }
 
-            /* map record attachments to the attachment fields */
+            /* attachments */
             $recordAttachments = self::decodeArray($record->attachments);
 
             foreach ($processFields as $key => &$field) {
@@ -71,6 +67,14 @@ class PreventiveMaintenancePlannerReportService
             }
 
             unset($field);
+
+            /* department names */
+            foreach (['master_department' => 'Department', 'user_dept_selected_department' => 'User Department'] as $deptKey => $deptLabel) {
+                if (isset($processFields[$deptKey])) {
+                    $processFields[$deptKey]['label'] = $deptLabel;
+                    $processFields[$deptKey]['value'] = self::getDepartmentName($processFields[$deptKey]['value']);
+                }
+            }
 
             /* header values */
             $documentNumber = self::getProcessFieldValue($processFields, 'documentNumber') ?: self::DEFAULT_DOCUMENT_NUMBER;
@@ -89,17 +93,27 @@ class PreventiveMaintenancePlannerReportService
                     'initiator',
                     'dateOfInitiation',
                     'initiationDepartment',
+                    'master_department',
                     $shortDescriptionKey,
                 ])
             );
 
-            /* general comments followed by the HOD, user department and QA review comments / attachments */
-            $commentFields = self::prepareReportFields(
-                array_merge(
-                    self::getFieldsByKeys($processFields, ['comment', 'attachment']),
-                    self::getReviewFields($processFields)
-                )
-            );
+            /* comments and reviews, one block per department */
+            $commentGroups = [];
+
+            foreach (array_merge(
+                [self::getFieldsByKeys($processFields, ['comment', 'attachment'])],
+                self::getReviewGroups($processFields)
+            ) as $group) {
+                if (empty($group)) {
+                    continue;
+                }
+
+                $commentGroups[] = self::buildRows(array_map(
+                    fn ($field) => self::shortenCommentField($field),
+                    self::prepareReportFields($group)
+                ));
+            }
 
             /* planner grid */
             $planner = self::preparePlannerGrid($record->gridRecords ?? []);
@@ -110,7 +124,7 @@ class PreventiveMaintenancePlannerReportService
                     'sections' => [
                         [
                             'type' => 'fields',
-                            'title' => 'System Information',
+                            // 'title' => 'System Information',
                             'fields' => $generalFields,
                         ],
                         [
@@ -122,16 +136,16 @@ class PreventiveMaintenancePlannerReportService
                             'tables' => $planner['tables'],
                         ],
                         [
-                            /* no heading: comments and review lines are printed as plain rows */
-                            'type' => 'fields',
+                            /* no heading */
+                            'type' => 'review_groups',
                             'title' => null,
-                            'fields' => $commentFields,
+                            'groups' => $commentGroups,
                         ],
                     ],
                 ],
             ];
 
-            /* cancellation tab only when the record was cancelled */
+            /* cancellation tab */
             $cancellationRemark = self::getProcessFieldValue($processFields, 'cancellation_remark');
             $cancellationAttachment = self::getProcessFieldValue($processFields, 'cancellation_attachment');
 
@@ -170,7 +184,7 @@ class PreventiveMaintenancePlannerReportService
                     'activity_name' => $item->activity?->name ?? '-',
                     'from_stage' => $item->stage?->name ?? '-',
                     'to_stage' => $item->targetStage?->name ?? '-',
-                    'comment' => $item->comment ?: '-',
+                    'comment' => self::shortenText($item->comment ?: '-'),
                     'performed_at' => $item->performed_at
                         ? Carbon::parse($item->performed_at)->format('d-m-Y H:i:s')
                         : '-',
@@ -206,8 +220,52 @@ class PreventiveMaintenancePlannerReportService
         }
     }
 
-    /* HOD, user department and QA review comments / attachments, in that order */
-    private static function getReviewFields(array $fields): array
+    /* department id to name */
+    private static function getDepartmentName($value)
+    {
+        if (is_array($value)) {
+            $value = $value['name'] ?? ($value['id'] ?? null);
+        }
+
+        if ($value === null || $value === '' || !is_numeric($value)) {
+            return $value;
+        }
+
+        try {
+            return DB::table('departments')->where('id', $value)->value('name') ?: $value;
+        } catch (\Throwable $e) {
+            return $value;
+        }
+    }
+
+    /* cut long text */
+    private static function shortenText($text, int $limit = self::COMMENT_LIMIT): string
+    {
+        $text = trim((string) preg_replace('/\s+/', ' ', (string) $text));
+
+        return mb_strlen($text) > $limit
+            ? rtrim(mb_substr($text, 0, $limit - 3)) . '...'
+            : $text;
+    }
+
+    /* shorten comment field */
+    private static function shortenCommentField(array $field): array
+    {
+        if (is_string($field['label'] ?? null)) {
+            $field['label'] = self::shortenText($field['label'], 80);
+        }
+
+        $isAttachment = str_contains(strtolower((string) ($field['key'] ?? '')), 'attachment');
+
+        if (!$isAttachment && is_string($field['value'] ?? null)) {
+            $field['value'] = self::shortenText($field['value']);
+        }
+
+        return $field;
+    }
+
+    /* HOD, user dept, QA review fields, one list per department */
+    private static function getReviewGroups(array $fields): array
     {
         $groups = [
             'hod' => [],
@@ -215,7 +273,14 @@ class PreventiveMaintenancePlannerReportService
             'qa' => [],
         ];
 
+        $userDepartment = null;
+
         foreach ($fields as $key => $field) {
+            if ($key === 'user_dept_selected_department') {
+                $userDepartment = $field;
+                continue;
+            }
+
             $searchText = strtolower(str_replace(
                 ['_', '-', '/', '\\', ' '],
                 '',
@@ -235,13 +300,41 @@ class PreventiveMaintenancePlannerReportService
             }
         }
 
-        return array_merge($groups['hod'], $groups['user_department'], $groups['qa']);
+        if ($userDepartment) {
+            array_unshift($groups['user_department'], $userDepartment);
+        }
+
+        return [$groups['hod'], $groups['user_department'], $groups['qa']];
     }
 
-    /*
-     * build the planner as in the form:
-     * every equipment has a Planned row and an Executed row with one date per month
-     */
+    /* two fields per row, department field on its own row */
+    private static function buildRows(array $fields): array
+    {
+        $rows = [];
+        $pair = [];
+
+        foreach ($fields as $field) {
+            if (($field['key'] ?? '') === 'user_dept_selected_department') {
+                $rows[] = [$field];
+                continue;
+            }
+
+            $pair[] = $field;
+
+            if (count($pair) === 2) {
+                $rows[] = $pair;
+                $pair = [];
+            }
+        }
+
+        if ($pair) {
+            $rows[] = $pair;
+        }
+
+        return $rows;
+    }
+
+    /* planner grid pages */
     private static function preparePlannerGrid($gridRecords): array
     {
         $rows = [];
@@ -253,7 +346,7 @@ class PreventiveMaintenancePlannerReportService
                     continue;
                 }
 
-                /* normalize values such as ['key' => 'location', 'value' => 'IND'] */
+                /* normalize row */
                 $normalized = [];
 
                 foreach ($row as $key => $value) {
@@ -264,15 +357,22 @@ class PreventiveMaintenancePlannerReportService
                     }
                 }
 
-                /* planned / executed date of every month (jan_planned, jan_executed, ...) */
+                /* month dates */
                 $planned = [];
                 $executed = [];
+                $frequency = [];
 
                 foreach (self::MONTHS as $monthKey => $monthName) {
                     $prefix = strtolower($monthKey);
 
                     $plannedDate = self::extractGridSimpleValue($normalized[$prefix . '_planned'] ?? null);
                     $executedDate = self::extractGridSimpleValue($normalized[$prefix . '_executed'] ?? null);
+
+                    $frequencyValue = self::extractGridSimpleValue($normalized[$prefix . '_frequency'] ?? null);
+
+                    if ($frequencyValue !== null) {
+                        $frequency[$monthKey] = self::formatFrequency($frequencyValue);
+                    }
 
                     if ($plannedDate !== null) {
                         $year = $year ?? self::extractYear($plannedDate);
@@ -299,40 +399,23 @@ class PreventiveMaintenancePlannerReportService
                     'remark' => self::extractGridSimpleValue($normalized['remark'] ?? $normalized['remarks'] ?? null),
                     'planned' => $planned,
                     'executed' => $executed,
+                    'frequency' => $frequency,
                 ];
             }
         }
 
-        /* month columns */
+        /* months */
         $months = [];
 
         foreach (self::MONTHS as $monthKey => $monthName) {
             $months[] = ['key' => $monthKey, 'name' => $monthName];
         }
 
-        /* split the equipment into pages: FIRST_PAGE_EQUIPMENT on page 1, EQUIPMENT_PER_PAGE on every other page */
+        /* one table, rows flow over the pages */
         $total = count($rows);
-        $tables = [];
-
-        if ($total > 0) {
-            $chunks = [array_slice($rows, 0, self::FIRST_PAGE_EQUIPMENT, true)];
-
-            $remainingRows = array_slice($rows, self::FIRST_PAGE_EQUIPMENT, null, true);
-
-            foreach (array_chunk($remainingRows, self::EQUIPMENT_PER_PAGE, true) as $chunk) {
-                $chunks[] = $chunk;
-            }
-
-            foreach ($chunks as $chunk) {
-                $keys = array_keys($chunk);
-
-                $tables[] = [
-                    'from' => reset($keys) + 1,
-                    'to' => end($keys) + 1,
-                    'equipment' => $chunk,
-                ];
-            }
-        }
+        $tables = $total > 0
+            ? [['from' => 1, 'to' => $total, 'equipment' => $rows]]
+            : [];
 
         return [
             'year' => $year,
@@ -342,7 +425,13 @@ class PreventiveMaintenancePlannerReportService
         ];
     }
 
-    /* year found inside a date value */
+    /* monthly / two-yearly -> Monthly / Two-Yearly */
+    private static function formatFrequency($value): string
+    {
+        return ucwords(strtolower(str_replace('_', ' ', trim((string) $value))), ' -');
+    }
+
+    /* year of date */
     private static function extractYear($date): ?string
     {
         if (is_string($date) && preg_match('/\b(20\d{2})\b/', $date, $match)) {
@@ -352,7 +441,7 @@ class PreventiveMaintenancePlannerReportService
         return null;
     }
 
-    /* date as dd/mm/yyyy (same as the form), anything that is not a date is returned as it is */
+    /* dd/mm/yyyy */
     private static function formatPlannerDate($date): ?string
     {
         if ($date === null || $date === '') {
@@ -376,7 +465,7 @@ class PreventiveMaintenancePlannerReportService
         return $date;
     }
 
-    /* decode json string / array safely */
+    /* safe json decode */
     private static function decodeArray($value): array
     {
         if (is_string($value)) {
@@ -425,7 +514,7 @@ class PreventiveMaintenancePlannerReportService
         return $result;
     }
 
-    /* prepare report fields (empty values become "-") */
+    /* prepare fields */
     private static function prepareReportFields($fields): array
     {
         $result = [];

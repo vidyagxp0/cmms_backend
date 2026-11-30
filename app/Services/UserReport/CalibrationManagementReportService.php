@@ -93,21 +93,14 @@ class CalibrationManagementReportService
             /* general information */
 
             $systemInformation = self::prepareReportFields(self::getFieldsByKeys($processFields, [
-
                 'recordNumber', 'siteLocationCode', 'initiator', 'dateOfInitiation',
-
                 'initiationDepartment', 'shortDescription',
-
             ]));
 
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
-
-                'instrumentName', 'instrumentId', 'location', 'make', 'model', 'instrumentRange',
-
-                'leastCount', 'accuracy', 'calibrationTestPoints', 'operatingRange',
-
-                'envTemperature', 'envHumidity', 'previousCalibrationDate', 'nextCalibrationDate',
-
+                'previousCalibrationDate', 'nextCalibrationDate', 'instrumentName', 'instrumentId','make', 
+                'instrumentRange','model', 'operatingRange', 'leastCount', 'accuracy', 'calibrationTestPoints',
+                'location', 'envTemperature', 'envHumidity', 'category'
             ]));
 
             /* prepare comments and review rows */
@@ -140,7 +133,10 @@ class CalibrationManagementReportService
                 [
                     'tab_title' => 'General Information',
                     'sections' => [
-                        ['title' => 'System Information', 'fields' => $systemInformation],
+                        [
+                            // 'title' => 'System Information',
+                            'fields' => $systemInformation
+                        ],
                         ['title' => 'Instrument / Equipment Details', 'fields' => $instrumentEquipmentFields],
                     ],
                 ],

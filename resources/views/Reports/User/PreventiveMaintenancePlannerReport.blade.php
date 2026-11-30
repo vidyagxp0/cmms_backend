@@ -9,7 +9,7 @@
         /* top / bottom margin here; left / right margin is on .page-wrap because the @page side margins are ignored */
         @page {
             size: A4 landscape;
-            margin: 8mm 0 16mm 0;
+            margin: 12mm 0 16mm 0;
         }
 
         * {
@@ -134,6 +134,10 @@
             page-break-inside: avoid;
         }
 
+        .section.allow-break {
+            page-break-inside: auto;
+        }
+
         .section-heading {
             background: #eaf1f9;
             color: #1f3f66;
@@ -187,13 +191,9 @@
             page-break-after: avoid;
         }
 
-        /* every block holds one page of equipment: the next block always starts on a new page */
+        /* rows flow over the pages, the header row repeats on every page */
         .planner-chunk {
             margin: 0 0 12px;
-        }
-
-        .planner-chunk.planner-next {
-            page-break-before: always;
         }
 
         .planner-table {
@@ -231,14 +231,14 @@
             color: #2a3a4d;
             font-size: 6px;
             line-height: 1.1;
-            padding: 3px 1px;
+            padding: 2px 1px;
         }
 
         /* Sr. No., equipment name, code, location and remark span the Planned + Executed rows */
         .planner-table td.info-cell {
             background: #f4f8fc;
             color: #1f3f66;
-            padding: 3px 3px;
+            padding: 2px 3px;
         }
 
         .planner-table td.info-cell.left {
@@ -257,6 +257,21 @@
         .planner-table td.label-executed {
             background: #eef7f1;
             color: #247447;
+        }
+
+        .planner-table td.label-frequency {
+            background: #f5f1fa;
+            color: #5b3f8c;
+        }
+
+        .planner-table td.date-frequency.has-value {
+            background: #f5f1fa;
+            color: #5b3f8c;
+            font-weight: bold;
+        }
+
+        .review-group {
+            margin-bottom: 10px;
         }
 
         .planner-table td.date-planned.has-value {
@@ -351,7 +366,7 @@
         }
 
         .esign-section {
-            padding: 20px 24px 0 24px;
+            padding: 20px 8mm 0 8mm;
             /* top right bottom left */
         }
 
@@ -435,7 +450,7 @@
                         @endphp
 
                         @foreach($section['tables'] as $tableIndex => $table)
-                            <div class="planner-chunk {{ $tableIndex > 0 ? 'planner-next' : '' }}">
+                            <div class="planner-chunk">
                                 @if($tableIndex === 0)
                                     <div class="section-heading">{{ $sectionTitle }}</div>
                                 @endif
@@ -445,9 +460,7 @@
                                     @if(!empty($section['year']))
                                         &nbsp;|&nbsp; For the Year {{ $section['year'] }}
                                     @endif
-                                    @if(count($section['tables']) > 1)
-                                        &nbsp;|&nbsp; Equipment {{ $table['from'] }} - {{ $table['to'] }} of {{ $section['total'] }}
-                                    @endif
+                                    &nbsp;|&nbsp; Total Equipment {{ $section['total'] }}
                                 </div>
 
                                 <table class="planner-table">
@@ -465,14 +478,14 @@
                                         </tr>
                                     </thead>
 
-                                    {{-- every equipment has a Planned row and an Executed row --}}
+                                    {{-- every equipment has a Planned, Executed and Frequency row --}}
                                     @foreach($table['equipment'] ?? [] as $equipmentKey => $equipment)
                                         <tbody>
                                             <tr>
-                                                <td class="info-cell" rowspan="2">{{ str_pad($equipmentKey + 1, 2, '0', STR_PAD_LEFT) }}</td>
-                                                <td class="info-cell left" rowspan="2">{{ ($equipment['name'] ?? null) ?: '-' }}</td>
-                                                <td class="info-cell left" rowspan="2">{{ ($equipment['code'] ?? null) ?: '-' }}</td>
-                                                <td class="info-cell left" rowspan="2">{{ ($equipment['location'] ?? null) ?: '-' }}</td>
+                                                <td class="info-cell" rowspan="3">{{ str_pad($equipmentKey + 1, 2, '0', STR_PAD_LEFT) }}</td>
+                                                <td class="info-cell left" rowspan="3">{{ ($equipment['name'] ?? null) ?: '-' }}</td>
+                                                <td class="info-cell left" rowspan="3">{{ ($equipment['code'] ?? null) ?: '-' }}</td>
+                                                <td class="info-cell left" rowspan="3">{{ ($equipment['location'] ?? null) ?: '-' }}</td>
 
                                                 <td class="label-cell label-planned">Planned</td>
                                                 @foreach($plannerMonths as $month)
@@ -482,7 +495,7 @@
                                                     </td>
                                                 @endforeach
 
-                                                <td class="info-cell left" rowspan="2">{{ ($equipment['remark'] ?? null) ?: '-' }}</td>
+                                                <td class="info-cell left" rowspan="3">{{ ($equipment['remark'] ?? null) ?: '-' }}</td>
                                             </tr>
                                             <tr>
                                                 <td class="label-cell label-executed">Executed</td>
@@ -490,6 +503,15 @@
                                                     @php $executedDate = $equipment['executed'][$month['key']] ?? null; @endphp
                                                     <td class="date-executed {{ $executedDate ? 'has-value' : '' }}">
                                                         {!! $executedDate ? e($executedDate) : '&nbsp;' !!}
+                                                    </td>
+                                                @endforeach
+                                            </tr>
+                                            <tr>
+                                                <td class="label-cell label-frequency">Frequency</td>
+                                                @foreach($plannerMonths as $month)
+                                                    @php $frequencyValue = $equipment['frequency'][$month['key']] ?? null; @endphp
+                                                    <td class="date-frequency {{ $frequencyValue ? 'has-value' : '' }}">
+                                                        {!! $frequencyValue ? e($frequencyValue) : '&nbsp;' !!}
                                                     </td>
                                                 @endforeach
                                             </tr>
@@ -505,9 +527,49 @@
                         </div>
                     @endif
 
+                {{-- ================= comments / reviews: one separate block per department ================= --}}
+                @elseif($sectionType === 'review_groups')
+                    @foreach($section['groups'] ?? [] as $group)
+                        <table class="data-table review-group">
+                            <tbody>
+                                @foreach($group as $row)
+                                    <tr>
+                                        @foreach($row as $field)
+                                            @php
+                                                $value = $field['value'] ?? null;
+                                                $isAttachment = str_contains(strtolower((string) ($field['key'] ?? '')), 'attachment')
+                                                    || str_contains(strtolower((string) ($field['label'] ?? '')), 'attachment');
+                                            @endphp
+
+                                            <td class="field-name">{{ $field['label'] ?? '-' }}</td>
+                                            <td class="field-value" @if(count($row) === 1) colspan="3" @endif>
+                                                @if($isAttachment && is_array($value) && !empty($value))
+                                                    @foreach($value as $attachment)
+                                                        <div class="attachment-item">
+                                                            @if(!empty($attachment['url']))
+                                                                <a href="{{ $attachment['url'] }}" target="_blank"
+                                                                    class="attachment-link">{{ $attachment['name'] ?? 'Attachment' }}</a>
+                                                            @else
+                                                                {{ $attachment['name'] ?? 'Attachment' }}
+                                                            @endif
+                                                        </div>
+                                                    @endforeach
+                                                @elseif(is_array($value))
+                                                    -
+                                                @else
+                                                    {{ $value !== null && $value !== '' ? $value : '-' }}
+                                                @endif
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @endforeach
+
                     {{-- ================= field section (label | value | label | value) ================= --}}
                 @elseif(!empty($section['fields']))
-                    <div class="section">
+                    <div class="section {{ empty($sectionTitle) ? 'allow-break' : '' }}">
                         {{-- a section without a title (comments / review lines) is printed without a heading --}}
                         @if(!empty($sectionTitle) && strcasecmp(trim($sectionTitle), trim($tabTitle)) !== 0)
                             <div class="section-heading">{{ $sectionTitle }}</div>

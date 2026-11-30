@@ -445,8 +445,12 @@
                     @if(!empty($section['fields']))
                         <div class="section">
                             {{-- skip heading when same as tab title --}}
-                            @if(strcasecmp(trim($section['title'] ?? ''), trim($tabTitle)) !== 0)
-                                <div class="section-heading">{{ $section['title'] ?? '-' }}</div>
+                            @php
+                                $sectionTitle = trim($section['title'] ?? '');
+                            @endphp
+
+                            @if($sectionTitle !== '' && strcasecmp($sectionTitle, trim($tabTitle)) !== 0)
+                                <div class="section-heading">{{ $sectionTitle }}</div>
                             @endif
 
                             <table class="data-table">
@@ -621,12 +625,27 @@
                                     }
 
                                     $allColumns = array_merge($masterReadingColumns, $unitReadingColumns, $errorColumns);
+
+                                    /* symbol (unit) of a column, taken from its first filled value e.g. "10 kg/cm²" */
+                                    $symbolOf = function ($key) use ($rows) {
+                                        foreach ($rows as $gridRow) {
+                                            $cell = $gridRow[$key] ?? null;
+                                            $cellText = is_array($cell) ? ($cell['value'] ?? null) : $cell;
+
+                                            /* only values that start with a number carry a symbol (NA, text are skipped) */
+                                            if (is_scalar($cellText) && preg_match('/^\s*[-+]?\d+(?:[.,]\d+)?\s*(.+)$/u', (string) $cellText, $match)) {
+                                                return trim($match[1]);
+                                            }
+                                        }
+
+                                        return null;
+                                    };
                                 @endphp
 
                                 <table class="grid-table">
                                     <thead>
                                         <tr>
-                                            <th class="grid-number">Sr. No.</th>
+                                            <th class="grid-number" rowspan="2">Sr. No.</th>
 
                                             @if(!empty($masterReadingColumns))
                                                 <th colspan="{{ count($masterReadingColumns) }}">Master Instrument Readings in</th>
@@ -636,8 +655,30 @@
                                                 <th colspan="{{ count($unitReadingColumns) }}">Unit Under Calibration Readings in</th>
                                             @endif
 
-                                            @foreach($errorColumns as $errorColumn)
-                                                <th>{{ $errorColumn['label'] }}</th>
+                                            @foreach($errorColumns as $errorIndex => $errorColumn)
+                                                @php $errorSymbol = $symbolOf($errorColumn['key']); @endphp
+                                                <th rowspan="2">
+                                                    {{ $errorSymbol ? 'Error in ' . $errorSymbol : $errorColumn['label'] }}
+                                                </th>
+                                            @endforeach
+                                        </tr>
+
+                                        {{-- symbols under each reading group --}}
+                                        <tr>
+                                            @foreach($masterReadingColumns as $symbolIndex => $symbolColumn)
+                                                @php $symbol = $symbolOf($symbolColumn['key']); @endphp
+                                                <th>
+                                                    @if(count($masterReadingColumns) > 1)Symbol {{ $symbolIndex + 1 }}<br>@endif
+                                                    {{ $symbol ?: '-' }}
+                                                </th>
+                                            @endforeach
+
+                                            @foreach($unitReadingColumns as $symbolIndex => $symbolColumn)
+                                                @php $symbol = $symbolOf($symbolColumn['key']); @endphp
+                                                <th>
+                                                    @if(count($unitReadingColumns) > 1)Symbol {{ $symbolIndex + 1 }}<br>@endif
+                                                    {{ $symbol ?: '-' }}
+                                                </th>
                                             @endforeach
                                         </tr>
                                     </thead>
