@@ -104,10 +104,10 @@ class UnplannedPreventiveMaintenanceReport
                 ])
                 ->toArray();
 
-            $pdf = Pdf::loadView('Reports.User.PreventiveMaintenanceReport', [
+            $pdf = Pdf::loadView('Reports.User.UnplannedPreventiveMaintenanceReport', [
                 'header' => [
                     'company_name' => 'Shilpa Medicare Limited',
-                    'report_title' => $record->process?->name,
+                    'report_title' => 'Unplanned Preventive Maintenance Report',
                 ],
                 /* sections without any field / row are dropped here, not in the view */
                 'sections' => array_values(array_filter($sections, fn ($s) => !empty($s['fields']) || !empty($s['rows']))),

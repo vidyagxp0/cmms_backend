@@ -195,7 +195,7 @@ class UnplannedPreventivePlannerReportService
             $data = [
                 'header' => [
                     'company_name' => 'Shilpa Medicare Pvt Ltd',
-                    'report_title' => $record->process?->name ?? 'Preventive Maintenance Planner',
+                    'report_title' => 'Unplanned Preventive Planner',
                     'document_number' => $documentNumber,
                     'document_type' => $documentType,
                 ],
@@ -207,7 +207,7 @@ class UnplannedPreventivePlannerReportService
                 ],
             ];
 
-            $pdf = Pdf::loadView('Reports.User.PreventiveMaintenancePlannerReport', $data);
+            $pdf = Pdf::loadView('Reports.User.UnplannedPreventivePlannerReport', $data);
             $pdf->setPaper('a4', 'landscape');
             $pdf->setOption('defaultFont', 'DejaVu Sans');
 
