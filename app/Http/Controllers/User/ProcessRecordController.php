@@ -46,6 +46,19 @@ class ProcessRecordController extends Controller
         }
     }
 
+    /* Unplanned Preventive Planner */
+    public function getUnplannedPreventivePlannerRecords(Request $request)
+    {
+        try {
+            return ProcessRecordService::getUnplannedPreventivePlannerRecords($request);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to retrieve Records.',
+            ], 500);
+        }
+    }
+
     public function getPreventiveMaintenanceRecords(Request $request)
     {
         try {

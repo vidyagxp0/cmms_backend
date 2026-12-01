@@ -110,8 +110,13 @@ class ActivitySeeder extends Seeder
                 ],
                 [
                     'from' => 'Reviewed By (User Department)',
-                    'to' => 'Reviewed By (Engineering Department)',
+                    'to' => 'Checklist Completion',
                     'name' => 'User Department Review Complete',
+                ],
+                [
+                    'from' => 'Checklist Completion',
+                    'to' => 'Reviewed By (Engineering Department)',
+                    'name' => 'Submit Checklist',
                 ],
                 [
                     'from' => 'Reviewed By (Engineering Department)',
@@ -131,8 +136,13 @@ class ActivitySeeder extends Seeder
                     'name' => 'More Info Required',
                 ],
                 [
-                    'from' => 'Reviewed By (Engineering Department)',
+                    'from' => 'Checklist Completion',
                     'to' => 'Reviewed By (User Department)',
+                    'name' => 'More Info Required',
+                ],
+                [
+                    'from' => 'Reviewed By (Engineering Department)',
+                    'to' => 'Checklist Completion',
                     'name' => 'More Info Required',
                 ],
                 [
@@ -579,6 +589,105 @@ class ActivitySeeder extends Seeder
                 [
                     'from' => 'Verified By QA',
                     'to' => 'Reviewed By HOD/Designee',
+                    'name' => 'More Info Required',
+                ],
+            ]
+        );
+
+        /* Unplanned Preventive Planner */
+        $this->createActivities(
+            'Unplanned Preventive Planner',
+            [
+                [
+                    'from' => 'Opened',
+                    'to' => 'Reviewed By (HOD/Designee)',
+                    'name' => 'Submit',
+                ],
+                [
+                    'from' => 'Reviewed By (HOD/Designee)',
+                    'to' => 'User Department Review (HOD/Designee)',
+                    'name' => 'Reviewed By HOD/Designee',
+                ],
+                [
+                    'from' => 'User Department Review (HOD/Designee)',
+                    'to' => 'QA Approval',
+                    'name' => 'User Department Review Complete',
+                ],
+                [
+                    'from' => 'QA Approval',
+                    'to' => 'Closed - Done',
+                    'name' => 'QA Approval Complete',
+                ],
+            ],
+            [
+                [
+                    'from' => 'Reviewed By (HOD/Designee)',
+                    'to' => 'Opened',
+                    'name' => 'More Info Required',
+                ],
+                [
+                    'from' => 'User Department Review (HOD/Designee)',
+                    'to' => 'Reviewed By (HOD/Designee)',
+                    'name' => 'More Info Required',
+                ],
+                [
+                    'from' => 'QA Approval',
+                    'to' => 'User Department Review (HOD/Designee)',
+                    'name' => 'More Info Required',
+                ],
+            ]
+        );
+
+        
+        /* Unplanned Preventive Maintenance */
+        $this->createActivities(
+            'Unplanned Preventive Maintenance',
+            [
+                [
+                    'from' => 'Opened',
+                    'to' => 'Reviewed By (User Department)',
+                    'name' => 'Submit',
+                ],
+                [
+                    'from' => 'Reviewed By (User Department)',
+                    'to' => 'Checklist Completion',
+                    'name' => 'User Department Review Complete',
+                ],
+                [
+                    'from' => 'Checklist Completion',
+                    'to' => 'Reviewed By (Engineering Department)',
+                    'name' => 'Submit Checklist',
+                ],
+                [
+                    'from' => 'Reviewed By (Engineering Department)',
+                    'to' => 'Approved By QA',
+                    'name' => 'Engineering Department Review Complete',
+                ],
+                [
+                    'from' => 'Approved By QA',
+                    'to' => 'Closed - Done',
+                    'name' => 'QA Approval Complete',
+                ],
+            ],
+            [
+                [
+                    'from' => 'Reviewed By (User Department)',
+                    'to' => 'Opened',
+                    'name' => 'More Info Required',
+                ],
+                [
+                    'from' => 'Checklist Completion',
+                    'to' => 'Reviewed By (User Department)',
+                    'name' => 'More Info Required',
+                ],
+                [
+                    'from' => 'Reviewed By (Engineering Department)',
+                    'to' => 'Checklist Completion',
+                    'name' => 'More Info Required',
+                ],
+                [
+                    'from' => 'Approved By QA',
+                    'to' => 'Reviewed By (Engineering Department)',
                     'name' => 'More Info Required',
                 ],
             ]

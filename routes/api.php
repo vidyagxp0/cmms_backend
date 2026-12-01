@@ -8,6 +8,7 @@ use App\Http\Controllers\User\DepartmentEquipmentMasterController;
 use App\Http\Controllers\User\PreventiveAddendumPlannerController;
 use App\Http\Controllers\User\UnplannedCalibrationController;
 use App\Http\Controllers\User\UnplannedCalibrationManagmentController;
+use App\Http\Controllers\User\UnplannedPreventivePlannerController;
 use App\Services\UserReport\PreventiveMaintenanceReportService;
 use Illuminate\Support\Facades\Route;
 
@@ -277,7 +278,24 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/unplanned-calibration-management-audit/{id}', [UnplannedCalibrationManagmentController::class, 'unplannedCalibrationManagementAudit'])->name('unplanned-calibration-management-audit');
 
         /* get notification listing */
-         Route::get('/record-notifications', [DashboardController::class, 'getNotificationList'])->name('record-notification');
-         Route::post('/check-user-crendentials', [UserController::class, 'checkCredentials'])->name('check-user-crendentials');
+        Route::get('/record-notifications', [DashboardController::class, 'getNotificationList'])->name('record-notification');
+        Route::post('/check-user-crendentials', [UserController::class, 'checkCredentials'])->name('check-user-crendentials');
+
+        /* unplanned preventive planner routes */
+        Route::get('/unplanned-preventive-planner-records', [ProcessRecordController::class, 'getUnplannedPreventivePlannerRecords'])->name('unplanned-preventive-planner-records');
+        Route::post('/store-unplanned-preventive-planner-record', [UnplannedPreventivePlannerController::class, 'store'])->name('store-unplanned-preventive-planner-record');
+        Route::get('/show-unplanned-preventive-planner-record/{id}', [UnplannedPreventivePlannerController::class, 'show'])->name('show-unplanned-preventive-planner-record');
+        Route::put('/update-unplanned-preventive-planner-record/{id}', [UnplannedPreventivePlannerController::class, 'update'])->name('update-unplanned-preventive-planner-record');
+        Route::post('/unplanned-preventive-planner-record-stage/{id}',[UnplannedPreventivePlannerController::class, 'moveStage'])->name('unplanned-preventive-planner-record-stage');
+        Route::get('/unplanned-preventive-planner-report/{id}',[UnplannedPreventivePlannerController::class, 'unplannedPreventivePlannerSingleReport'])->name('unplanned-preventive-planner-report');
+        Route::get('/unplanned-preventive-planner-audit/{id}',[UnplannedPreventivePlannerController::class, 'unplannedPreventivePlannerAudit'])->name('unplanned-preventive-planner-audit');
+
+        /* unplanned preventive maintenance routes */
+        Route::post('/store-unplanned-preventive-maintenance-record', [UnplannedPreventivePlannerController::class, 'store'])->name('store-unplanned-preventive-maintenance-record');
+        Route::get('/show-unplanned-preventive-maintenance-record/{id}', [UnplannedPreventivePlannerController::class, 'show'])->name('show-unplanned-preventive-maintenance-record');
+        Route::put('/update-unplanned-preventive-maintenance-record/{id}', [UnplannedPreventivePlannerController::class, 'update'])->name('update-unplanned-preventive-maintenance-record');
+        Route::post('/unplanned-preventive-maintenance-record-stage/{id}',[UnplannedPreventivePlannerController::class, 'moveStage'])->name('unplanned-preventive-maintenance-record-stage');
+        Route::post('/unplanned-preventive-maintenance-report/{id}',[UnplannedPreventivePlannerController::class, 'unplannedPreventiveMaintenanceReport'])->name('unplanned-preventive-maintenance-report');
+        Route::post('/unplanned-preventive-maintenance-audit/{id}',[UnplannedPreventivePlannerController::class, 'unplannedPreventiveMaintenanceAudit'])->name('unplanned-preventive-maintenance-audit');
     });
 });

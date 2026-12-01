@@ -22,7 +22,9 @@ class RecordActivityService
                 '12',
                 '13',
                 '14',
-                '15'
+                '15',
+                '16',
+                '17'
             ];
 
             if ($processId === '3') {

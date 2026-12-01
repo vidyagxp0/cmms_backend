@@ -45,10 +45,16 @@ class ProcessRecordService
         return self::getRecordsByProcessName($request, 'Preventive Maintenance Planner');
     }
 
+     public static function getUnplannedPreventivePlannerRecords(Request $request)
+    {
+        return self::getRecordsByProcessName($request, 'Unplanned Preventive Planner');
+    }
+
     public static function getPreventiveMaintenanceRecords(Request $request)
     {
         return self::getRecordsByProcessName($request, [
             'Preventive Maintenance',
+            'Unplanned Preventive Maintenance',
             'Addendum Preventive Management',
         ]);
     }
@@ -297,6 +303,23 @@ class ProcessRecordService
                     'Opened' => 'Initiator',
                     'Reviewed By HOD/Designee' => 'HOD/Designee',
                     'Verified By QA' => 'QA Approver',
+                ],
+
+                /* Unplanned Preventive Planner */
+                16 => [
+                    'Opened' => 'Initiator',
+                    'Reviewed By (HOD/Designee)' => 'HOD/Designee',
+                    'User Department Review (HOD/Designee)' => 'User Department',
+                    'QA Approval' => 'QA Approver',
+                ],
+
+                /* Unplanned Preventive Maintenance */
+                17 => [
+                    'Opened' => 'Executor',
+                    'Reviewed By (User Department)' => 'User Department',
+                    'Checklist Completion' => 'Executor',
+                    'Reviewed By (Engineering Department)' => 'Executor',
+                    'Approved By QA' => 'QA Approver',
                 ],
             ];
 

@@ -35,6 +35,7 @@ class StageSeeder extends Seeder
             'Preventive Maintenance' => [
                 'Opened',
                 'Reviewed By (User Department)',
+                'Checklist Completion',
                 'Reviewed By (Engineering Department)',
                 'Approved By QA',
                 'Closed - Done',
@@ -139,6 +140,26 @@ class StageSeeder extends Seeder
                 'Closed - Done',
                 'Closed - Cancelled',
             ],
+
+            'Unplanned Preventive Planner' => [
+                'Opened',
+                'Reviewed By (HOD/Designee)',
+                'User Department Review (HOD/Designee)',
+                'QA Approval',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            'Unplanned Preventive Maintenance' => [
+                'Opened',
+                'Reviewed By (User Department)',
+                'Checklist Completion',
+                'Reviewed By (Engineering Department)',
+                'Approved By QA',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
         ];
 
         foreach ($stageData as $processName => $stages) {
