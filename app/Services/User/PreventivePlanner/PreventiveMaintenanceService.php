@@ -135,6 +135,12 @@ class PreventiveMaintenanceService
                 'initiator',
             ]);
 
+            /* Send creation email to users sharing the initiators roles */
+            ActivityNotificationService::notifyCreated(
+                $processRecord,
+                (int) $request->initiator_id
+            );
+
             return ResponseHelper::success(
                 $processRecord,
                 'Process record created successfully.',

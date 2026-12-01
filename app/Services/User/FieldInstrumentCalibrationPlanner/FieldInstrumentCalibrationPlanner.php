@@ -3,6 +3,8 @@
 namespace App\Services\User\FieldInstrumentCalibrationPlanner;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\StageMoveLogHelper;
+use App\Services\Notification\ActivityNotificationService;
 use App\Services\User\ProcessRecordService;
 use App\Http\Requests\User\RecordActivityRequest;
 use App\Models\ProcessRecord;
@@ -100,6 +102,12 @@ class FieldInstrumentCalibrationPlanner
 
             DB::commit();
             $processRecord->load(['process', 'stage', 'department', 'initiator']);
+
+            /* Send creation email to users sharing the initiators roles */
+            ActivityNotificationService::notifyCreated(
+                $processRecord,
+                (int) $request->initiator_id
+            );
 
             return ResponseHelper::success($processRecord, 'Process record created successfully.', 201);
         } catch (\Exception $e) {
@@ -868,6 +876,17 @@ class FieldInstrumentCalibrationPlanner
             );
 
             DB::commit();
+
+            /* complete notification for the stage being left */
+            StageMoveLogHelper::completeNotifications(
+                $processRecord,
+                (int) $currentStage->id,
+                (int) $targetStage->id,
+                Auth::id()
+            );
+
+            ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+
             $processRecord->load(['process', 'stage', 'department', 'initiator']);
 
             return ResponseHelper::success([

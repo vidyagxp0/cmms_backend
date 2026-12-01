@@ -107,6 +107,12 @@ class AddendumFieldInstrumentService
             DB::commit();
             $processRecord->load(['process', 'stage', 'department', 'initiator']);
 
+            /* Send creation email to users sharing the initiators roles */
+            ActivityNotificationService::notifyCreated(
+                $processRecord,
+                (int) $request->initiator_id
+            );
+
             return ResponseHelper::success($processRecord, 'Process record created successfully.', 201);
         } catch (\Exception $e) {
             DB::rollBack();
