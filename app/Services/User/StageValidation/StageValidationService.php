@@ -9,12 +9,13 @@ class StageValidationService
 {
     private const BYPASS_VALIDATION_ACTIVITY_IDS = [
         /* cancel activity IDs */
-        1, 9, 17, 25, 31, 37, 43, 51, 59, 65, 71, 77, 83, 89, 97,
+        1, 9, 17, 27, 33, 39, 45, 53, 61, 67, 73, 79, 85, 91, 99, 105, 113,
 
-        /* more info activity IDs */
-        6, 7, 8, 14, 15, 16, 22, 23, 24, 29, 30, 35, 36, 41, 42,
-        48, 49, 50, 56, 57, 58, 63, 64, 69, 70, 75, 76, 81, 82,
-        87, 88, 94, 95, 96, 101, 102,
+        /* More Info Required activity IDs */
+        6, 7, 8, 14, 15, 16, 23, 24, 25, 26, 31, 32, 37,
+        38, 43, 44, 50, 51, 52, 58, 59, 60, 65, 66,
+        71, 72, 77, 78, 83, 84, 89, 90, 96, 97, 98,
+        103, 104, 110, 111, 112, 119, 120, 121, 122,
     ];
 
     private const RULES = [
@@ -30,7 +31,7 @@ class StageValidationService
                 ],
                 'grid_fields' => [
                     'equipmentInstrumentName' => 'Instrument Name',
-                    // 'plannedDate' => 'Planned Date',
+                    'plannedDate' => 'Planned Date',
                 ],
             ],
             3 => [
@@ -52,17 +53,17 @@ class StageValidationService
 
         /* Calibration Management */
         5 => [
-            26 => [
+            28 => [
                 'process_fields' => [
                     'comments' => 'Comments',
                 ],
             ],
-            27 => [
+            29 => [
                 'process_fields' => [
                     'implementorComments' => 'HOD/Designee Comments',
                 ],
             ],
-            28 => [
+            30 => [
                 'process_fields' => [
                     'qaReviewComments' => 'QA Review Comments',
                 ],
@@ -102,21 +103,20 @@ class StageValidationService
                     'block' => 'Block',
                     'department' => 'Department',
                     'location' => 'Location',
-                    // 'previousPreventiveDate' => 'Previous Preventive Date',
                     'remark' => 'Remark',
-                ],
-            ],
-            19 => [
-                'process_fields' => [
-                    'user_dept_review_comments' => 'User Department Review Comments',
                 ],
             ],
             20 => [
                 'process_fields' => [
-                    'engineer_review_comments' => 'Engineering Department Review Comments',
+                    'user_dept_review_comments' => 'User Department Review Comments',
                 ],
             ],
             21 => [
+                'process_fields' => [
+                    'engineer_review_comments' => 'Engineering Department Review Comments',
+                ],
+            ],
+            22 => [
                 'process_fields' => [
                     'qa_approval_comments' => 'QA Approval Comments',
                 ],
@@ -125,7 +125,7 @@ class StageValidationService
 
         /* Field Instrument Calibration Addendum */
         8 => [
-            52 => [
+            54 => [
                 'process_fields' => [
                     'year' => 'Year',
                     'block' => 'Block',
@@ -137,17 +137,17 @@ class StageValidationService
                     'calibrationNextDueDate' => 'Calibration Next Due Date',
                 ],
             ],
-            53 => [
+            55 => [
                 'process_fields' => [
                     'hod_review_comments' => 'HOD / Designee Review Comments',
                 ],
             ],
-            54 => [
+            56 => [
                 'process_fields' => [
                     'user_dept_review_comments' => 'User Dept Review Comments',
                 ],
             ],
-            55 => [
+            57 => [
                 'process_fields' => [
                     'qa_review_comments' => 'QA Review Comments',
                 ],
@@ -156,17 +156,17 @@ class StageValidationService
 
         /* Addendum Calibration Management */
         12 => [
-            78 => [
+            80 => [
                 'process_fields' => [
                     'comments' => 'Comments',
                 ],
             ],
-            79 => [
+            81 => [
                 'process_fields' => [
                     'implementorComments' => 'HOD/Designee Comment',
                 ],
             ],
-            80 => [
+            82 => [
                 'process_fields' => [
                     'qaReviewComments' => 'QA Review Comments',
                 ],
@@ -175,7 +175,7 @@ class StageValidationService
 
         /* Unplanned Calibration Planner */
         14 => [
-            90 => [
+            92 => [
                 'process_fields' => [
                     'year' => 'Year',
                     'block' => 'Block',
@@ -188,18 +188,18 @@ class StageValidationService
                     'plannedDate' => 'Planned Date',
                 ],
             ],
-            91 => [
+            93 => [
                 'process_fields' => [
                     'hod_review_comments' => 'HOD / Designee Review Comments',
                 ],
             ],
-            92 => [
+            94 => [
                 'process_fields' => [
                     'user_dept_review_comments' => 'User Dept Review Comments',
                     'user_dept_selected_department' => 'User Deptartment',
                 ],
             ],
-            93 => [
+            95 => [
                 'process_fields' => [
                     'qa_review_comments' => 'QA Review Comments',
                 ],
@@ -208,17 +208,17 @@ class StageValidationService
 
         /* Unplanned Calibration Management */
         15 => [
-            98 => [
+            100 => [
                 'process_fields' => [
                     'comments' => 'Comments',
                 ],
             ],
-            99 => [
+            101 => [
                 'process_fields' => [
                     'implementorComments' => 'HOD/Designee Comments',
                 ],
             ],
-            100 => [
+            102 => [
                 'process_fields' => [
                     'qaReviewComments' => 'QA Review Comments',
                 ],
@@ -227,7 +227,7 @@ class StageValidationService
 
         /* Addendum Preventive Maintenance Planner */
         11 => [
-            72 => [
+            74 => [
                 'process_fields' => [
                     'year' => 'Year',
                     'block' => 'Block',
@@ -239,12 +239,12 @@ class StageValidationService
                     'frequency' => 'Frequency',
                 ],
             ],
-            73 => [
+            75 => [
                 'process_fields' => [
                     'hod_review_comments' => 'HOD/Designee Comment',
                 ],
             ],
-            74 => [
+            76 => [
                 'process_fields' => [
                     'qa_review_comments' => 'QA Approver Comments',
                 ],
@@ -253,7 +253,7 @@ class StageValidationService
 
         /* Addendm Preventive Management */
         13 => [
-            84 => [
+            86 => [
                 'process_fields' => [
                     'block' => 'Block',
                     'department' => 'Department',
@@ -261,12 +261,12 @@ class StageValidationService
                     'remark' => 'Remark',
                 ],
             ],
-            85 => [
+            87 => [
                 'process_fields' => [
                     'engineer_review_comments' => 'HOD/Designee Review Comments',
                 ],
             ],
-            86 => [
+            88 => [
                 'process_fields' => [
                     'qa_approval_comments' => 'QA Approval Review Comments',
                 ],

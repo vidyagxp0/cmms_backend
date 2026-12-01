@@ -21,6 +21,7 @@ class ActivityNotificationService
     private const USER_DEPARTMENT = 'User Department Reviewer';
     private const ENGINEERING = 'Engineering Department Reviewer';
     private const QA = 'QA Approver';
+    private const EXECUTOR = 'Executor';
 
     private const KIND_CREATED = 'created';
     private const KIND_ACTION = 'action';
@@ -29,57 +30,74 @@ class ActivityNotificationService
 
     /* activity id => roles to notify; a list containing the initiator is a final activity (information only) */
     private const ACTIVITY_ROLES = [
+        /* calibration planner activity */
         2 => [self::HOD],
         3 => [self::USER_DEPARTMENT],
         4 => [self::QA],
         5 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
+
+        /* calibration management activity */
+        28 => [self::HOD],
+        29 => [self::QA],
+        30 => [self::EXECUTOR, self::HOD, self::QA],
+
+        /* preventive planner activity */
         10 => [self::HOD],
         11 => [self::USER_DEPARTMENT],
         12 => [self::QA],
         13 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
+
+        /* preventive maintenance activity */
         18 => [self::USER_DEPARTMENT],
-        19 => [self::ENGINEERING],
-        20 => [self::QA],
-        21 => [self::INITIATOR, self::USER_DEPARTMENT, self::ENGINEERING, self::QA],
-        26 => [self::HOD],
-        27 => [self::QA],
-        28 => [self::INITIATOR, self::HOD, self::QA],
-        32 => [self::HOD],
-        33 => [self::QA],
-        34 => [self::INITIATOR, self::HOD, self::QA],
-        38 => [self::HOD],
-        39 => [self::QA],
-        40 => [self::INITIATOR, self::HOD, self::QA],
-        44 => [self::HOD],
-        45 => [self::USER_DEPARTMENT],
-        46 => [self::QA],
-        47 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
-        52 => [self::HOD],
-        53 => [self::USER_DEPARTMENT],
-        54 => [self::QA],
-        55 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
-        60 => [self::HOD],
-        61 => [self::QA],
-        62 => [self::INITIATOR, self::HOD, self::QA],
-        66 => [self::HOD],
-        67 => [self::QA],
-        68 => [self::INITIATOR, self::HOD, self::QA],
-        72 => [self::HOD],
-        73 => [self::QA],
-        74 => [self::INITIATOR, self::HOD, self::QA],
-        78 => [self::HOD],
-        79 => [self::QA],
-        80 => [self::INITIATOR, self::HOD, self::QA],
-        84 => [self::HOD],
-        85 => [self::QA],
-        86 => [self::INITIATOR, self::HOD, self::QA],
-        90 => [self::HOD],
-        91 => [self::USER_DEPARTMENT],
-        92 => [self::QA],
-        93 => [self::INITIATOR, self::USER_DEPARTMENT, self::QA],
-        98 => [self::HOD],
-        99 => [self::QA],
-        100 => [self::INITIATOR, self::HOD, self::QA],
+        19 => [self::EXECUTOR],
+        20 => [self::ENGINEERING],
+        21 => [self::QA],
+        22 => [self::EXECUTOR, self::USER_DEPARTMENT, self::ENGINEERING, self::QA],
+
+        /* calibration addendum */
+        54 => [self::HOD],
+        55 => [self::USER_DEPARTMENT],
+        56 => [self::QA],
+        57 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
+
+        /* preventive addendum */
+        74 => [self::HOD],
+        75 => [self::QA],
+        76 => [self::HOD, self::QA, self::INITIATOR],
+
+        /* calibration addendum management */
+        80 => [self::HOD],
+        81 => [self::QA],
+        82 => [self::EXECUTOR, self::HOD, self::QA],
+
+        /* preventive maintenance addendum */
+        86 => [self::HOD],
+        87 => [self::QA],
+        88 => [self::EXECUTOR, self::HOD, self::QA],
+
+        /* unplanned calibration planner */
+        92 => [self::HOD],
+        93 => [self::USER_DEPARTMENT],
+        94 => [self::QA],
+        95 => [self::INITIATOR, self::USER_DEPARTMENT, self::QA],
+
+        /* unplanned calibration management */
+        100 => [self::HOD],
+        101 => [self::QA],
+        102 => [self::EXECUTOR, self::HOD, self::QA],
+
+        /* unplanned preventive planner */
+        106 => [self::HOD],
+        107 => [self::USER_DEPARTMENT],
+        108 => [self::QA],
+        109 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
+
+        /* unplanned preventive maintenance */
+        114 => [self::USER_DEPARTMENT],
+        115 => [self::EXECUTOR],
+        116 => [self::ENGINEERING],
+        117 => [self::QA],
+        118 => [self::USER_DEPARTMENT, self::EXECUTOR, self::ENGINEERING, self::QA],
     ];
 
     /* cancel activities notify every active user */
