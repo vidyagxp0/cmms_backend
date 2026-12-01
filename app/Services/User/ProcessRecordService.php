@@ -309,14 +309,14 @@ class ProcessRecordService
                 16 => [
                     'Opened' => 'Initiator',
                     'Reviewed By (HOD/Designee)' => 'HOD/Designee',
-                    'User Department Review (HOD/Designee)' => 'User Department',
+                    'User Department Review (HOD/Designee)' => 'User Department Reviewer',
                     'QA Approval' => 'QA Approver',
                 ],
 
                 /* Unplanned Preventive Maintenance */
                 17 => [
                     'Opened' => 'Executor',
-                    'Reviewed By (User Department)' => 'User Department',
+                    'Reviewed By (User Department)' => 'User Department Reviewer',
                     'Checklist Completion' => 'Executor',
                     'Reviewed By (Engineering Department)' => 'Executor',
                     'Approved By QA' => 'QA Approver',
