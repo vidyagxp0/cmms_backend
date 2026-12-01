@@ -240,7 +240,7 @@ class ProcessRecordService
                 /* Preventive Maintenance */
                 4 => [
                     'Opened' => 'Executor',
-                    'Checklist Completion' => 'Initiator',
+                    'Checklist Completion' => 'Executor',
                     'Reviewed By (User Department)' => 'User Department Reviewer',
                     'Reviewed By (Engineering Department)' => 'Engineering Department Reviewer',
                     'Approved By QA' => 'QA Approver',

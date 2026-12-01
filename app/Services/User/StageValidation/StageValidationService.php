@@ -2,6 +2,8 @@
 
 namespace App\Services\User\StageValidation;
 
+use App\Models\ChecklistRecord;
+use App\Models\EquipmentMaster;
 use App\Models\GridRecord;
 use App\Models\ProcessRecord;
 
@@ -106,7 +108,7 @@ class StageValidationService
                     'remark' => 'Remark',
                 ],
             ],
-            20 => [
+            19 => [
                 'process_fields' => [
                     'user_dept_review_comments' => 'User Department Review Comments',
                 ],
@@ -118,7 +120,16 @@ class StageValidationService
             ],
             22 => [
                 'process_fields' => [
-                    'qa_approval_comments' => 'QA Approval Comments',
+                    'qa_approval_remark' => 'QA Approval Remark',
+                ],
+                'conditional_fields' => [
+                    [
+                        'when_key'   => 'qa_approval_remark',
+                        'when_value' => 'If Any Other',
+                        'required'   => [
+                            'qa_approval_comments' => 'QA Approval Comments',
+                        ],
+                    ],
                 ],
             ],
         ],
@@ -303,6 +314,29 @@ class StageValidationService
             }
         }
 
+        /* Validate conditional process fields */
+        foreach ($rules['conditional_fields'] ?? [] as $condition) {
+            $whenValue = self::getProcessFieldValue(
+                $processData,
+                $condition['when_key']
+            );
+
+            if (
+                !is_string($whenValue) ||
+                mb_strtolower(trim($whenValue)) !== mb_strtolower(trim($condition['when_value']))
+            ) {
+                continue;
+            }
+
+            foreach ($condition['required'] as $key => $label) {
+                $value = self::getProcessFieldValue($processData, $key);
+
+                if (!self::hasValue($value)) {
+                    return "Please enter {$label} before proceeding.";
+                }
+            }
+        }
+
         /* Validate grid fields */
         if (!empty($rules['grid_fields']) || !empty($rules['week_dates_required'])) {
             $gridRecords = GridRecord::where(
@@ -462,5 +496,125 @@ class StageValidationService
         }
 
         return true;
+    }
+
+    public static function validateChecklist($recordData, $checklistConfig): ?string
+    {
+        $record = self::normalize($recordData);
+        $config = self::normalize($checklistConfig);
+
+        if (empty($record) || empty($config)) {
+            return null;
+        }
+
+        /* Match record to config by checklist name */
+        $recordName = trim((string) ($record['checklist_name'] ?? ''));
+        $configName = trim((string) ($config['checklist_name'] ?? ''));
+
+        if ($recordName === '' || strcasecmp($recordName, $configName) !== 0) {
+            return null;
+        }
+
+        /* Column id => header (from config) */
+        $columnLabels = [];
+        foreach ($config['data_columns'] ?? [] as $column) {
+            $columnLabels[$column['id']] = $column['column_header'] ?? ('Column ' . $column['id']);
+        }
+
+        /* Record questions indexed by question_id */
+        $recordQuestions = [];
+        foreach ($record['questions'] ?? [] as $q) {
+            if (is_array($q) && isset($q['question_id'])) {
+                $recordQuestions[$q['question_id']] = $q;
+            }
+        }
+
+        $serial = 0;
+
+        foreach ($config['questions'] ?? [] as $configQuestion) {
+            $serial++;
+
+            $questionId   = $configQuestion['id'] ?? null;
+            $questionText = $configQuestion['values'][1]
+                ?? (is_array($configQuestion['values'] ?? null) ? (reset($configQuestion['values']) ?: '') : '');
+
+            $recordQuestion = $recordQuestions[$questionId] ?? [];
+
+            /* Column id => value for this question in the record */
+            $valuesByColumn = [];
+            foreach ($recordQuestion['values'] ?? [] as $v) {
+                if (is_array($v) && isset($v['column_id'])) {
+                    $valuesByColumn[$v['column_id']] = $v['value'] ?? null;
+                }
+            }
+
+            foreach ($configQuestion['data_cells'] ?? [] as $columnId => $cell) {
+                if (empty($cell['required'])) {
+                    continue;
+                }
+
+                if (!self::hasChecklistValue($valuesByColumn[$columnId] ?? null)) {
+                    $label = $columnLabels[$columnId] ?? "Column {$columnId}";
+                    $rowLabel = $questionText !== '' ? " ({$questionText})" : '';
+
+                    return "{$label} is required for question {$serial}{$rowLabel}.";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static function hasChecklistValue($value): bool
+    {
+        /* Checkbox / e-sign style values: {"checked": true, ...} */
+        if (is_array($value) && array_key_exists('checked', $value)) {
+            return filter_var($value['checked'], FILTER_VALIDATE_BOOLEAN);
+        }
+
+        /* Plain checkbox stored as boolean */
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        return self::hasValue($value);
+    }
+
+    public static function validateChecklistForActivity(
+        ProcessRecord $processRecord,
+        int $activityId
+    ): ?string {
+
+        /* Skip for Cancel and More Info Required */
+        if (in_array($activityId, self::BYPASS_VALIDATION_ACTIVITY_IDS, true)) {
+            return null;
+        }
+
+        if (empty($processRecord->equipment_id)) {
+            return null;
+        }
+
+        $equipment = EquipmentMaster::find($processRecord->equipment_id); // adjust namespace if different
+
+        $config = self::normalize($equipment?->checklist_config);
+
+        if (empty($config)) {
+            return null;
+        }
+
+        $checklistRecord = ChecklistRecord::where(
+            'process_record_id',
+            $processRecord->id
+        )->first();
+
+        /* No checklist saved yet: validate against an empty record so required fields still fail */
+        $recordData = $checklistRecord
+            ? self::normalize($checklistRecord->checklist_data)
+            : [
+                'checklist_name' => $config['checklist_name'] ?? null,
+                'questions' => [],
+            ];
+
+        return self::validateChecklist($recordData, $config);
     }
 }
