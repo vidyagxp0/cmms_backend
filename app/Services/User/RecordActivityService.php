@@ -14,24 +14,25 @@ class RecordActivityService
             $processRecordProcesses = [
                 '1',
                 '2',
+                '3',
                 '4',
                 '5',
+                '6',
                 '7',
                 '8',
+                '9',
+                '10',
                 '11',
                 '12',
-                '13',
-                '14',
-                '15',
-                '16',
-                '17'
             ];
 
-            if ($processId === '3') {
+            if ($processId === '13') {
                 $column = 'instrument_id';
-            } elseif ($processId === '6') {
+            } elseif ($processId === '14') {
                 $column = 'field_instrument_id';
-            } elseif ($processId === '10') {
+            } elseif ($processId === '15') {
+                $column = 'spare_instrument_id';
+            } elseif ($processId === '16') {
                 $column = 'equipment_id';
             } elseif (in_array($processId, $processRecordProcesses, true)) {
                 $column = 'process_record_id';

@@ -9,126 +9,51 @@ class ProcessSeeder extends Seeder
 {
     public function run(): void
     {
-        Process::insert([
-            [
-                'name' => 'Calibration Planner',
-                'is_child' => false,
+        $processes = [
+
+            /* calibration planner and management */
+            ['Calibration Planner', false],
+            ['Calibration Management', true],
+
+            /* calibration addendum */
+            ['Addendum Calibration', false],
+            ['Addendum Calibration Management', true],
+
+            /* unplanned calibration */
+            ['Unplanned Calibration Planner', false],
+            ['Unplanned Calibration Management', true],
+
+            /* preventive planner and maintenance */
+            ['Preventive Planner', false],
+            ['Preventive Maintenance', true],
+
+            /* preventive addendum */
+            ['Addendum Preventive', false],
+            ['Addendum Preventive Maintenance', true],
+
+            /* unplanned preventive */
+            ['Unplanned Preventive Planner', false],
+            ['Unplanned Preventive Maintenance', true],
+
+            /* masters */
+            ['Instrument Master', false],
+            ['Field Instrument Master', false],
+            ['Spare Instrument Master', false],
+            ['Equipment Master', false],
+        ];
+
+        $rows = [];
+
+        foreach ($processes as [$name, $isChild]) {
+            $rows[] = [
+                'name' => $name,
+                'is_child' => $isChild,
                 'is_active' => true,
                 'created_at' => now(),
                 'updated_at' => now(),
-            ],
-            [
-                'name' => 'Preventive Maintenance Planner',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Instrument Master',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Preventive Maintenance',
-                'is_child' => true,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Calibration Management',
-                'is_child' => true,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Field Instrument Master',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Field Instrument Planner',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Field Instrument Calibration Addendum',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Spare Instrument Master',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Equipment Master',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Preventive Addendum',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Addendum Calibration Management',
-                'is_child' => true,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Addendum Preventive Management',
-                'is_child' => true,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Unplanned Calibration Planner',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Unplanned Calibration Management',
-                'is_child' => true,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Unplanned Preventive Planner',
-                'is_child' => false,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-            [
-                'name' => 'Unplanned Preventive Maintenance',
-                'is_child' => true,
-                'is_active' => true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-        ]);
+            ];
+        }
+
+        Process::insert($rows);
     }
 }

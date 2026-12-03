@@ -854,9 +854,9 @@ class EquipmentMasterService
 
             /* stage => required role, per process id */
             $stageRoles = [
-                3 => [ // Instrument Master
+                13 => [
                     'Opened' => 'Initiator',
-                    'HOD Review' => 'HOD/Designee',
+                    'HOD/Designee Review' => 'HOD/Designee',
                     'QA Approval' => 'QA Approver',
                 ],
             ];

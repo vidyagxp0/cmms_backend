@@ -209,7 +209,7 @@ class ProcessRecordService
         }
     }
 
-    /* check whether the logged-in user's role can act on a record's current stage */
+    /* user permission APIs */
     public static function checkRecordPermission($id)
     {
         try {
@@ -219,9 +219,9 @@ class ProcessRecordService
             $record = ProcessRecord::with(['stage', 'process'])->findOrFail($id);
             $roles = $user->roles()->pluck('name')->toArray();
 
-            /* stage => required role, per process id */
             $stageRoles = [
-                /* Calibration Planner */
+
+                /* 1 - Calibration Planner */
                 1 => [
                     'Opened' => 'Initiator',
                     'Reviewed By (HOD/Designee)' => 'HOD/Designee',
@@ -229,97 +229,112 @@ class ProcessRecordService
                     'QA Approval' => 'QA Approver',
                 ],
 
-                /* Preventive Maintenance Planner */
+                /* 2 - Calibration Management */
                 2 => [
+                    'Opened' => 'Executor',
+                    'Reviewed By HOD/Designee' => 'HOD/Designee',
+                    'Verified By QA' => 'QA Approver',
+                ],
+
+                /* 3 - Addendum Calibration */
+                3 => [
+                    'Opened' => 'Initiator',
+                    'Reviewed By HOD/Designee' => 'HOD/Designee',
+                    'Reviewed By User Department' => 'User Department Reviewer',
+                    'Pending QA Approval' => 'QA Approver',
+                ],
+
+                /* 4 - Addendum Calibration Management */
+                4 => [
+                    'Opened' => 'Executor',
+                    'Reviewed By HOD/Designee' => 'HOD/Designee',
+                    'Verified By QA' => 'QA Approver',
+                ],
+
+                /* 5 - Unplanned Calibration Planner */
+                5 => [
+                    'Opened' => 'Initiator',
+                ],
+
+                /* 6 - Unplanned Calibration Management */
+                6 => [
+                    'Opened' => 'Executor',
+                    'Reviewed By HOD/Designee' => 'HOD/Designee',
+                    'Verified By QA' => 'QA Approver',
+                ],
+
+                /* 7 - Preventive Planner */
+                7 => [
                     'Opened' => 'Initiator',
                     'Reviewed By (HOD/Designee)' => 'HOD/Designee',
                     'User Department Review (HOD/Designee)' => 'User Department Reviewer',
                     'QA Approval' => 'QA Approver',
                 ],
 
-                /* Preventive Maintenance */
-                4 => [
+                /* 8 - Preventive Maintenance */
+                8 => [
                     'Opened' => 'Executor',
-                    'Checklist Completion' => 'Executor',
                     'Reviewed By (User Department)' => 'User Department Reviewer',
+                    'Checklist Completion' => 'Executor',
                     'Reviewed By (Engineering Department)' => 'Engineering Department Reviewer',
                     'Approved By QA' => 'QA Approver',
                 ],
 
-                /* Calibration Management */
-                5 => [
-                    'Opened' => 'Executor',
-                    'Reviewed By HOD/Designee' => 'HOD/Designee',
-                    'Verified By QA' => 'QA Approver',
-                ],
-
-                /* Field Instrument Planner */
-                7 => [
-                    'Opened' => 'Initiator',
-                    'Reviewed By HOD/Designee (Engineering)' => 'HOD/Designee',
-                    'Reviewed By User Department' => 'User Department Reviewer',
-                    'Pending QA Approval' => 'QA Approver',
-                ],
-
-                /* Addendum Field Instrument Planner */
-                8 => [
-                    'Opened' => 'Initiator',
-                    'Reviewed By HOD/Designee (Engineering)' => 'HOD/Designee',
-                    'Reviewed By User Department' => 'User Department Reviewer',
-                    'Pending QA Approval' => 'QA Approver',
-                ],
-
-                /* Preventive Addendum */
-                11 => [
-                    'Opened' => 'Initiator',
-                    'Reviewed By HOD/Designee (Engineering)' => 'HOD/Designee',
-                    'Pending QA Approval' => 'QA Approver',
-                ],
-
-                /* Addendum Calibration Management */
-                12 => [
-                    'Opened' => 'Initiator',
-                    'Reviewed By HOD/Designee' => 'HOD/Designee',
-                    'Verified By QA' => 'QA Approver',
-                ],
-
-                /* Addendum Preventive Management */
-                13 => [
-                    'Opened' => 'Initiator',
-                    'Reviewed By HOD/Designee' => 'HOD/Designee',
-                    'Verified By QA' => 'QA Approver',
-                ],
-
-                /* Unplanned Calibration Planner */
-                14 => [
-                    'Opened' => 'Initiator',
-                    'Reviewed By HOD/Designee (Engineering)' => 'HOD/Designee',
-                    'Reviewed By User Department' => 'User Department Reviewer',
-                    'Pending QA Approval' => 'QA Approver',
-                ],
-
-                /* Unplanned Calibration Management */
-                15 => [
-                    'Opened' => 'Initiator',
-                    'Reviewed By HOD/Designee' => 'HOD/Designee',
-                    'Verified By QA' => 'QA Approver',
-                ],
-
-                /* Unplanned Preventive Planner */
-                16 => [
+                /* 9 - Addendum Preventive */
+                9 => [
                     'Opened' => 'Initiator',
                     'Reviewed By (HOD/Designee)' => 'HOD/Designee',
                     'User Department Review (HOD/Designee)' => 'User Department Reviewer',
                     'QA Approval' => 'QA Approver',
                 ],
 
-                /* Unplanned Preventive Maintenance */
-                17 => [
+                /* 10 - Addendum Preventive Maintenance */
+                10 => [
                     'Opened' => 'Executor',
                     'Reviewed By (User Department)' => 'User Department Reviewer',
                     'Checklist Completion' => 'Executor',
-                    'Reviewed By (Engineering Department)' => 'Executor',
+                    'Reviewed By (Engineering Department)' => 'Engineering Department Reviewer',
                     'Approved By QA' => 'QA Approver',
+                ],
+
+                /* 11 - Unplanned Preventive Planner */
+                11 => [
+                    'Opened' => 'Initiator',
+                ],
+
+                /* 12 - Unplanned Preventive Maintenance */
+                12 => [
+                    'Opened' => 'Executor',
+                    'Reviewed By (Engineering Department)' => 'Engineering Department Reviewer',
+                    'Approved By QA' => 'QA Approver',
+                ],
+
+                /* 13 - Instrument Master */
+                13 => [
+                    'Opened' => 'Initiator',
+                    'HOD Review' => 'HOD/Designee',
+                    'QA Approval' => 'QA Approver',
+                ],
+
+                /* 14 - Field Instrument Master */
+                14 => [
+                    'Opened' => 'Initiator',
+                    'HOD Review' => 'HOD/Designee',
+                    'QA Approval' => 'QA Approver',
+                ],
+
+                /* 15 - Spare Instrument Master */
+                15 => [
+                    'Opened' => 'Initiator',
+                    'HOD Review' => 'HOD/Designee',
+                    'QA Approval' => 'QA Approver',
+                ],
+
+                /* 16 - Equipment Master */
+                16 => [
+                    'Opened' => 'Initiator',
+                    'HOD Review' => 'HOD/Designee',
+                    'QA Approval' => 'QA Approver',
                 ],
             ];
 
@@ -327,12 +342,20 @@ class ProcessRecordService
             $allowedRole = $stageRoles[$record->process_id][$stageName] ?? null;
             $canPerformAction = $allowedRole ? in_array($allowedRole, $roles) : false;
 
+            $cancelRole = $stageName === 'Opened' ? $allowedRole : null;
+            $canCancel = $cancelRole ? in_array($cancelRole, $roles) : false;
+
             return ResponseHelper::success([
                 'record_id' => $record->id,
                 'process' => ['id' => $record->process?->id, 'name' => $record->process?->name],
                 'stage' => ['id' => $record->stage?->id, 'name' => $stageName],
                 'user' => ['id' => $user->id, 'name' => $user->name, 'roles' => $roles],
-                'permission' => ['allowed_role' => $allowedRole, 'can_perform_action' => $canPerformAction],
+                'permission' => [
+                    'allowed_role' => $allowedRole,
+                    'can_perform_action' => $canPerformAction,
+                    'cancel_role' => $cancelRole,
+                    'can_cancel' => $canCancel,
+                ],
             ], 'Record permission checked successfully.');
         } catch (\Exception $e) {
             return ResponseHelper::error($e->getMessage(), 500);

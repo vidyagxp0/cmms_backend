@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('field_instrument_masters', function (Blueprint $table) {
-            $table->foreignId('stage_id')->constrained('stages')->onDelete('cascade');
+            $table->foreignId('stage_id')->nullable()->constrained('stages')->onDelete('cascade');
             $table->foreignId('process_id')->constrained('processes')->onDelete('cascade');
         });
     }

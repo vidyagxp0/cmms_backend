@@ -768,9 +768,9 @@ class SpareInstrumentMasterService
 
             /* stage => required role, per process id */
             $stageRoles = [
-                9 => [ // Spare Instrument Master
+                15 => [
                     'Opened' => 'Initiator',
-                    'HOD Review' => 'HOD/Designee',
+                    'HOD/Designee Review' => 'HOD/Designee',
                     'QA Approval' => 'QA Approver',
                 ],
             ];

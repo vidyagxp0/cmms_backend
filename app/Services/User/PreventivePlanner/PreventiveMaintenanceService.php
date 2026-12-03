@@ -77,6 +77,8 @@ class PreventiveMaintenanceService
                 'process_data' => $processData,
                 'equipment_id' => $request->equipment_id,
                 'frequency' => $request->frequency,
+                'parent_id' => $request->parent_id,
+                'is_child' => $request->is_child,
             ]);
 
             /* Store grid data */

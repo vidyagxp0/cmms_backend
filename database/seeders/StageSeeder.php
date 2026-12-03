@@ -14,6 +14,7 @@ class StageSeeder extends Seeder
 
         $stageData = [
 
+            /* calibration planner and management stages */
             'Calibration Planner' => [
                 'Opened',
                 'Reviewed By (HOD/Designee)',
@@ -23,7 +24,50 @@ class StageSeeder extends Seeder
                 'Closed - Cancelled',
             ],
 
-            'Preventive Maintenance Planner' => [
+            'Calibration Management' => [
+                'Opened',
+                'Reviewed By HOD/Designee',
+                'Verified By QA',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            /* calibration addendum */
+            'Addendum Calibration' => [
+                'Opened',
+                'Reviewed By HOD/Designee',
+                'Reviewed By User Department',
+                'Pending QA Approval',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            'Addendum Calibration Management' => [
+                'Opened',
+                'Reviewed By HOD/Designee',
+                'Verified By QA',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            /* Unplanned Calibration */
+            'Unplanned Calibration Planner' => [
+                'Opened',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            'Unplanned Calibration Management' => [
+                'Opened',
+                'Reviewed By HOD/Designee',
+                'Verified By QA',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+
+            /* preventive planner and maintenace stages */
+            'Preventive Planner' => [
                 'Opened',
                 'Reviewed By (HOD/Designee)',
                 'User Department Review (HOD/Designee)',
@@ -42,106 +86,8 @@ class StageSeeder extends Seeder
                 'Closed - Cancelled',
             ],
 
-            'Calibration Management' => [
-                'Opened',
-                'Reviewed By HOD/Designee',
-                'Verified By QA',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Instrument Master' => [
-                'Opened',
-                'HOD Review',
-                'QA Approval',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Field Instrument Master' => [
-                'Opened',
-                'HOD Review',
-                'QA Approval',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-            
-            'Field Instrument Planner' => [
-                'Opened',
-                'Reviewed By HOD/Designee (Engineering)',
-                'Reviewed By User Department',
-                'Pending QA Approval',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Field Instrument Calibration Addendum' => [
-                'Opened',
-                'Reviewed By HOD/Designee (Engineering)',
-                'Reviewed By User Department',
-                'Pending QA Approval',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Spare Instrument Master' => [
-                'Opened',
-                'HOD Review',
-                'QA Approval',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Equipment Master' => [
-                'Opened',
-                'HOD Review',
-                'QA Approval',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Preventive Addendum' => [
-                'Opened',
-                'Reviewed By HOD/Designee (Engineering)',
-                'Pending QA Approval',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Addendum Calibration Management' => [
-                'Opened',
-                'Reviewed By HOD/Designee',
-                'Verified By QA',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Addendum Preventive Management' => [
-                'Opened',
-                'Reviewed By HOD/Designee',
-                'Verified By QA',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Unplanned Calibration Planner' => [
-                'Opened',
-                'Reviewed By HOD/Designee (Engineering)',
-                'Reviewed By User Department',
-                'Pending QA Approval',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Unplanned Calibration Management' => [
-                'Opened',
-                'Reviewed By HOD/Designee',
-                'Verified By QA',
-                'Closed - Done',
-                'Closed - Cancelled',
-            ],
-
-            'Unplanned Preventive Planner' => [
+            /* preventive addendum */
+            'Addendum Preventive' => [
                 'Opened',
                 'Reviewed By (HOD/Designee)',
                 'User Department Review (HOD/Designee)',
@@ -150,7 +96,7 @@ class StageSeeder extends Seeder
                 'Closed - Cancelled',
             ],
 
-            'Unplanned Preventive Maintenance' => [
+            'Addendum Preventive Maintenance' => [
                 'Opened',
                 'Reviewed By (User Department)',
                 'Checklist Completion',
@@ -160,6 +106,53 @@ class StageSeeder extends Seeder
                 'Closed - Cancelled',
             ],
 
+            /* unplanned preventive planner and maintenance */
+            'Unplanned Preventive Planner' => [
+                'Opened',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            'Unplanned Preventive Maintenance' => [
+                'Opened',
+                'Reviewed By (Engineering Department)',
+                'Approved By QA',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            /* masters stages */
+            'Instrument Master' => [
+                'Opened',
+                'HOD/Designee Review',
+                'QA Approval',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            'Field Instrument Master' => [
+                'Opened',
+                'HOD/Designee Review',
+                'QA Approval',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            'Spare Instrument Master' => [
+                'Opened',
+                'HOD/Designee Review',
+                'QA Approval',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
+
+            'Equipment Master' => [
+                'Opened',
+                'HOD/Designee Review',
+                'QA Approval',
+                'Closed - Done',
+                'Closed - Cancelled',
+            ],
         ];
 
         foreach ($stageData as $processName => $stages) {
