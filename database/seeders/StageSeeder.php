@@ -17,8 +17,8 @@ class StageSeeder extends Seeder
             /* calibration planner and management stages */
             'Calibration Planner' => [
                 'Opened',
-                'Reviewed By (HOD/Designee)',
-                'User Department Review (User HOD/Designee)',
+                'Engineering HOD/Designee Review',
+                'User Department Review',
                 'QA Approval',
                 'Closed - Done',
                 'Closed - Cancelled',
@@ -26,8 +26,8 @@ class StageSeeder extends Seeder
 
             'Calibration Management' => [
                 'Opened',
-                'Reviewed By HOD/Designee',
-                'Verified By QA',
+                'Engineering HOD/Designee Review',
+                'QA Approval',
                 'Closed - Done',
                 'Closed - Cancelled',
             ],
@@ -35,17 +35,17 @@ class StageSeeder extends Seeder
             /* calibration addendum */
             'Addendum Calibration' => [
                 'Opened',
-                'Reviewed By HOD/Designee',
-                'Reviewed By User Department',
-                'Pending QA Approval',
+                'Engineering HOD/Designee Review',
+                'User Department Review',
+                'QA Approval',
                 'Closed - Done',
                 'Closed - Cancelled',
             ],
 
             'Addendum Calibration Management' => [
                 'Opened',
-                'Reviewed By HOD/Designee',
-                'Verified By QA',
+                'Engineering HOD/Designee Review',
+                'QA Approval',
                 'Closed - Done',
                 'Closed - Cancelled',
             ],
@@ -59,8 +59,8 @@ class StageSeeder extends Seeder
 
             'Unplanned Calibration Management' => [
                 'Opened',
-                'Reviewed By HOD/Designee',
-                'Verified By QA',
+                'Engineering HOD/Designee Review',
+                'QA Approval',
                 'Closed - Done',
                 'Closed - Cancelled',
             ],
@@ -69,8 +69,8 @@ class StageSeeder extends Seeder
             /* preventive planner and maintenace stages */
             'Preventive Planner' => [
                 'Opened',
-                'Reviewed By (HOD/Designee)',
-                'User Department Review (HOD/Designee)',
+                'Engineering HOD/Designee Review',
+                'User Department Review',
                 'QA Approval',
                 'Closed - Done',
                 'Closed - Cancelled',
@@ -78,9 +78,10 @@ class StageSeeder extends Seeder
 
             'Preventive Maintenance' => [
                 'Opened',
-                'Reviewed By (User Department)',
+                'User Department Review',
                 'Checklist Completion',
-                'Reviewed By (Engineering Department)',
+                'Engineering HOD/Designee Review',
+                'User Department Review',
                 'Approved By QA',
                 'Closed - Done',
                 'Closed - Cancelled',
@@ -89,8 +90,8 @@ class StageSeeder extends Seeder
             /* preventive addendum */
             'Addendum Preventive' => [
                 'Opened',
-                'Reviewed By (HOD/Designee)',
-                'User Department Review (HOD/Designee)',
+                'Engineering HOD/Designee Review',
+                'User Department Review',
                 'QA Approval',
                 'Closed - Done',
                 'Closed - Cancelled',
@@ -98,9 +99,10 @@ class StageSeeder extends Seeder
 
             'Addendum Preventive Maintenance' => [
                 'Opened',
-                'Reviewed By (User Department)',
+                'User Department Review',
                 'Checklist Completion',
-                'Reviewed By (Engineering Department)',
+                'Engineering HOD/Designee Review',
+                'User Department Review',
                 'Approved By QA',
                 'Closed - Done',
                 'Closed - Cancelled',
@@ -115,7 +117,8 @@ class StageSeeder extends Seeder
 
             'Unplanned Preventive Maintenance' => [
                 'Opened',
-                'Reviewed By (Engineering Department)',
+                'Checklist Completion',
+                'Engineering HOD/Designee Review',
                 'Approved By QA',
                 'Closed - Done',
                 'Closed - Cancelled',
@@ -161,17 +164,20 @@ class StageSeeder extends Seeder
             if (!$processId) {
                 continue;
             }
+            foreach ($stages as $index => $stageName) {
+                $occurrence = count(array_keys(array_slice($stages, 0, $index + 1), $stageName, true));
 
-            foreach ($stages as $stageName) {
-                Stage::firstOrCreate(
-                    [
+                $existing = Stage::where('process_id', $processId)
+                    ->where('name', $stageName)
+                    ->count();
+
+                if ($existing < $occurrence) {
+                    Stage::create([
                         'process_id' => $processId,
                         'name' => $stageName,
-                    ],
-                    [
                         'is_active' => true,
-                    ]
-                );
+                    ]);
+                }
             }
         }
     }

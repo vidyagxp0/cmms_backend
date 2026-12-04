@@ -15,114 +15,116 @@ class ActivitySeeder extends Seeder
 
             /* Calibration Planner */
             'Calibration Planner' => [
-                ['Submit', 'Opened', 'Reviewed By (HOD/Designee)'],
-                ['HOD Review Complete', 'Reviewed By (HOD/Designee)', 'User Department Review (User HOD/Designee)'],
-                ['User Department Review Complete', 'User Department Review (User HOD/Designee)', 'QA Approval'],
+                ['Submit', 'Opened', 'Engineering HOD/Designee Review'],
+                ['HOD Review Complete', 'Engineering HOD/Designee Review', 'User Department Review'],
+                ['User Department Review Complete', 'User Department Review', 'QA Approval'],
                 ['QA Approval Complete', 'QA Approval', 'Closed - Done'],
             ],
 
             /* Calibration Management */
             'Calibration Management' => [
-                ['Submit', 'Opened', 'Reviewed By HOD/Designee'],
-                ['HOD Review Complete', 'Reviewed By HOD/Designee', 'Verified By QA'],
-                ['QA Verification Complete', 'Verified By QA', 'Closed - Done'],
+                ['Submit', 'Opened', 'Engineering HOD/Designee Review'],
+                ['HOD Review Complete', 'Engineering HOD/Designee Review', 'QA Approval'],
+                ['QA Verification Complete', 'QA Approval', 'Closed - Done'],
             ],
 
             /* Addendum Calibration */
             'Addendum Calibration' => [
-                ['Submit', 'Opened', 'Reviewed By HOD/Designee'],
-                ['HOD Review Complete', 'Reviewed By HOD/Designee', 'Reviewed By User Department'],
-                ['User Department Review Complete', 'Reviewed By User Department', 'Pending QA Approval'],
-                ['QA Approval Complete', 'Pending QA Approval', 'Closed - Done'],
+                ['Submit', 'Opened', 'Engineering HOD/Designee Review'],
+                ['HOD Review Complete', 'Engineering HOD/Designee Review', 'User Department Review'],
+                ['User Department Review Complete', 'User Department Review', 'QA Approval'],
+                ['QA Approval Complete', 'QA Approval', 'Closed - Done'],
             ],
 
             /* Addendum Calibration Management */
             'Addendum Calibration Management' => [
-                ['Submit', 'Opened', 'Reviewed By HOD/Designee'],
-                ['HOD Review Complete', 'Reviewed By HOD/Designee', 'Verified By QA'],
-                ['QA Verification Complete', 'Verified By QA', 'Closed - Done'],
+                ['Submit', 'Opened', 'Engineering HOD/Designee Review'],
+                ['HOD Review Complete', 'Engineering HOD/Designee Review', 'QA Approval'],
+                ['QA Verification Complete', 'QA Approval', 'Closed - Done'],
             ],
 
-            /* Unplanned Calibration Planner (Opened -> Closed only) */
+            /* Unplanned Calibration Planner */
             'Unplanned Calibration Planner' => [
                 ['Submit', 'Opened', 'Closed - Done'],
             ],
 
             /* Unplanned Calibration Management */
             'Unplanned Calibration Management' => [
-                ['Submit', 'Opened', 'Reviewed By HOD/Designee'],
-                ['HOD Review Complete', 'Reviewed By HOD/Designee', 'Verified By QA'],
-                ['QA Verification Complete', 'Verified By QA', 'Closed - Done'],
+                ['Submit', 'Opened', 'Engineering HOD/Designee Review'],
+                ['HOD Review Complete', 'Engineering HOD/Designee Review', 'QA Approval'],
+                ['QA Verification Complete', 'QA Approval', 'Closed - Done'],
             ],
 
             /* Preventive Planner */
             'Preventive Planner' => [
-                ['Submit', 'Opened', 'Reviewed By (HOD/Designee)'],
-                ['Reviewed By HOD/Designee', 'Reviewed By (HOD/Designee)', 'User Department Review (HOD/Designee)'],
-                ['User Department Review Complete', 'User Department Review (HOD/Designee)', 'QA Approval'],
+                ['Submit', 'Opened', 'Engineering HOD/Designee Review'],
+                ['Reviewed By HOD/Designee', 'Engineering HOD/Designee Review', 'User Department Review'],
+                ['User Department Review Complete', 'User Department Review', 'QA Approval'],
                 ['QA Approval Complete', 'QA Approval', 'Closed - Done'],
             ],
 
-            /* Preventive Maintenance */
             'Preventive Maintenance' => [
-                ['Submit', 'Opened', 'Reviewed By (User Department)'],
-                ['User Department Review Complete', 'Reviewed By (User Department)', 'Checklist Completion'],
-                ['Submit Checklist', 'Checklist Completion', 'Reviewed By (Engineering Department)'],
-                ['Engineering Department Review Complete', 'Reviewed By (Engineering Department)', 'Approved By QA'],
+                ['Submit', 'Opened', 'User Department Review'],
+                ['User Department Review Complete', 'User Department Review', 'Checklist Completion'],
+                ['Submit Checklist', 'Checklist Completion', 'Engineering HOD/Designee Review'],
+                ['Engineering Department Review Complete', 'Engineering HOD/Designee Review', 'User Department Review#2'],
+                ['User Department Review Complete', 'User Department Review#2', 'Approved By QA'],
                 ['QA Approval Complete', 'Approved By QA', 'Closed - Done'],
             ],
 
             /* Addendum Preventive */
             'Addendum Preventive' => [
-                ['Submit', 'Opened', 'Reviewed By (HOD/Designee)'],
-                ['Reviewed By HOD/Designee', 'Reviewed By (HOD/Designee)', 'User Department Review (HOD/Designee)'],
-                ['User Department Review Complete', 'User Department Review (HOD/Designee)', 'QA Approval'],
+                ['Submit', 'Opened', 'Engineering HOD/Designee Review'],
+                ['Reviewed By HOD/Designee', 'Engineering HOD/Designee Review', 'User Department Review'],
+                ['User Department Review Complete', 'User Department Review', 'QA Approval'],
                 ['QA Approval Complete', 'QA Approval', 'Closed - Done'],
             ],
 
-            /* Addendum Preventive Maintenance */
+            /* Addendum Preventive Maintenance (same two 'User Department Review' stages as Preventive Maintenance) */
             'Addendum Preventive Maintenance' => [
-                ['Submit', 'Opened', 'Reviewed By (User Department)'],
-                ['User Department Review Complete', 'Reviewed By (User Department)', 'Checklist Completion'],
-                ['Submit Checklist', 'Checklist Completion', 'Reviewed By (Engineering Department)'],
-                ['Engineering Department Review Complete', 'Reviewed By (Engineering Department)', 'Approved By QA'],
+                ['Submit', 'Opened', 'User Department Review'],
+                ['User Department Review Complete', 'User Department Review', 'Checklist Completion'],
+                ['Submit Checklist', 'Checklist Completion', 'Engineering HOD/Designee Review'],
+                ['Engineering Department Review Complete', 'Engineering HOD/Designee Review', 'User Department Review#2'],
+                ['User Department Review Complete', 'User Department Review#2', 'Approved By QA'],
                 ['QA Approval Complete', 'Approved By QA', 'Closed - Done'],
             ],
 
-            /* Unplanned Preventive Planner (Opened -> Closed only) */
+            /* Unplanned Preventive Planner */
             'Unplanned Preventive Planner' => [
                 ['Submit', 'Opened', 'Closed - Done'],
             ],
 
             /* Unplanned Preventive Maintenance */
             'Unplanned Preventive Maintenance' => [
-                ['Submit', 'Opened', 'Reviewed By (Engineering Department)'],
-                ['Engineering Department Review Complete', 'Reviewed By (Engineering Department)', 'Approved By QA'],
+                ['Submit', 'Opened', 'Checklist Completion'],
+                ['Submit Checklist', 'Checklist Completion', 'Engineering HOD/Designee Review'],
+                ['Engineering Department Review Complete', 'Engineering HOD/Designee Review', 'Approved By QA'],
                 ['QA Approval Complete', 'Approved By QA', 'Closed - Done'],
             ],
 
             /* Masters */
             'Instrument Master' => [
-                ['Submit', 'Opened', 'HOD Review'],
-                ['HOD Review Complete', 'HOD Review', 'QA Approval'],
+                ['Submit', 'Opened', 'HOD/Designee Review'],
+                ['HOD Review Complete', 'HOD/Designee Review', 'QA Approval'],
                 ['QA Approval Complete', 'QA Approval', 'Closed - Done'],
             ],
 
             'Field Instrument Master' => [
-                ['Submit', 'Opened', 'HOD Review'],
-                ['HOD Review Complete', 'HOD Review', 'QA Approval'],
+                ['Submit', 'Opened', 'HOD/Designee Review'],
+                ['HOD Review Complete', 'HOD/Designee Review', 'QA Approval'],
                 ['QA Approval Complete', 'QA Approval', 'Closed - Done'],
             ],
 
             'Spare Instrument Master' => [
-                ['Submit', 'Opened', 'HOD Review'],
-                ['HOD Review Complete', 'HOD Review', 'QA Approval'],
+                ['Submit', 'Opened', 'HOD/Designee Review'],
+                ['HOD Review Complete', 'HOD/Designee Review', 'QA Approval'],
                 ['QA Approval Complete', 'QA Approval', 'Closed - Done'],
             ],
 
             'Equipment Master' => [
-                ['Submit', 'Opened', 'HOD Review'],
-                ['HOD Review Complete', 'HOD Review', 'QA Approval'],
+                ['Submit', 'Opened', 'HOD/Designee Review'],
+                ['HOD Review Complete', 'HOD/Designee Review', 'QA Approval'],
                 ['QA Approval Complete', 'QA Approval', 'Closed - Done'],
             ],
         ];
@@ -141,12 +143,18 @@ class ActivitySeeder extends Seeder
             return;
         }
 
-        $stages = Stage::where('process_id', $process->id)->get();
+        /* Ordered by id so the 1st / 2nd occurrence of a repeated stage name is stable */
+        $stages = Stage::where('process_id', $process->id)->orderBy('id')->get();
 
-        $findStage = function (string $stageName) use ($stages) {
-            return $stages->first(
-                fn ($stage) => strcasecmp(trim($stage->name), trim($stageName)) === 0
-            );
+        /* 'Stage Name' = 1st occurrence, 'Stage Name#2' = 2nd occurrence, ... */
+        $findStage = function (string $stageRef) use ($stages) {
+            [$stageName, $occurrence] = array_pad(explode('#', $stageRef, 2), 2, 1);
+
+            $matches = $stages
+                ->filter(fn ($stage) => strcasecmp(trim($stage->name), trim($stageName)) === 0)
+                ->values();
+
+            return $matches[((int) $occurrence) - 1] ?? null;
         };
 
         foreach ($steps as $index => [$activityName, $from, $to]) {
