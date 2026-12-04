@@ -17,7 +17,7 @@ class ActivityNotificationService
     private const COMPANY_NAME = 'Shilpa Medicare Pvt Ltd';
 
     private const INITIATOR = 'Initiator';
-    private const HOD = 'HOD/Designee';
+    private const ENG_HOD = 'HOD/Designee';
     private const USER_DEPARTMENT = 'User Department Reviewer';
     private const ENGINEERING = 'Engineering Department Reviewer';
     private const QA = 'QA Approver';
@@ -30,81 +30,92 @@ class ActivityNotificationService
 
     /* activity id => roles to notify; a list containing the initiator is a final activity (information only) */
     private const ACTIVITY_ROLES = [
-        /* calibration planner activity */
-        2 => [self::HOD],
+        /* calibration planner and management */
+        1 => [self::ENG_HOD],
         3 => [self::USER_DEPARTMENT],
-        4 => [self::QA],
-        5 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
+        5 => [self::QA],
+        7 => [self::INITIATOR, self::ENG_HOD, self::USER_DEPARTMENT, self::QA],
 
-        /* calibration management activity */
-        28 => [self::HOD],
-        29 => [self::QA],
-        30 => [self::EXECUTOR, self::HOD, self::QA],
+        9 => [self::ENG_HOD],
+        11 => [self::QA],
+        13 => [self::EXECUTOR, self::ENG_HOD, self::QA],
 
-        /* preventive planner activity */
-        10 => [self::HOD],
-        11 => [self::USER_DEPARTMENT],
-        12 => [self::QA],
-        13 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
+        /* calibration addendum planner and management */
+        15 => [self::ENG_HOD],
+        17 => [self::USER_DEPARTMENT],
+        19 => [self::QA],
+        21 => [self::INITIATOR, self::ENG_HOD, self::USER_DEPARTMENT, self::QA],
 
-        /* preventive maintenance activity */
-        18 => [self::USER_DEPARTMENT],
-        19 => [self::EXECUTOR],
-        20 => [self::ENGINEERING],
-        21 => [self::QA],
-        22 => [self::EXECUTOR, self::USER_DEPARTMENT, self::ENGINEERING, self::QA],
+        23 => [self::ENG_HOD],
+        25 => [self::QA],
+        27 => [self::EXECUTOR, self::ENG_HOD, self::QA],
 
-        /* calibration addendum */
-        54 => [self::HOD],
-        55 => [self::USER_DEPARTMENT],
-        56 => [self::QA],
-        57 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
+        /* unplanned calibration planner and management */
+        29 => [self::INITIATOR],
 
-        /* preventive addendum */
-        74 => [self::HOD],
-        75 => [self::QA],
-        76 => [self::HOD, self::QA, self::INITIATOR],
+        31 => [self::ENG_HOD],
+        33 => [self::QA],
+        35 => [self::EXECUTOR, self::ENG_HOD, self::QA],
 
-        /* calibration addendum management */
-        80 => [self::HOD],
-        81 => [self::QA],
-        82 => [self::EXECUTOR, self::HOD, self::QA],
+        /* preventive planner and management */
+        37 => [self::ENG_HOD],
+        39 => [self::USER_DEPARTMENT],
+        41 => [self::QA],
+        43 => [self::INITIATOR, self::ENG_HOD, self::USER_DEPARTMENT, self::QA],
 
-        /* preventive maintenance addendum */
-        86 => [self::HOD],
-        87 => [self::QA],
-        88 => [self::EXECUTOR, self::HOD, self::QA],
+        45 => [self::USER_DEPARTMENT],
+        47 => [self::EXECUTOR],
+        49 => [self::ENG_HOD],
+        51 => [self::USER_DEPARTMENT],
+        53 => [self::QA],
+        55 => [self::EXECUTOR, self::USER_DEPARTMENT, self::ENG_HOD, self::QA],
 
-        /* unplanned calibration planner */
-        92 => [self::HOD],
-        93 => [self::USER_DEPARTMENT],
-        94 => [self::QA],
-        95 => [self::INITIATOR, self::USER_DEPARTMENT, self::QA],
+        /* addendum preventive planner and management */
+        57 => [self::ENG_HOD],
+        59 => [self::USER_DEPARTMENT],
+        61 => [self::QA],
+        63 => [self::ENG_HOD, self::QA, self::INITIATOR, self::USER_DEPARTMENT],
 
-        /* unplanned calibration management */
-        100 => [self::HOD],
+        65 => [self::USER_DEPARTMENT],
+        67 => [self::EXECUTOR],
+        69 => [self::ENG_HOD],
+        71 => [self::USER_DEPARTMENT],
+        73 => [self::QA],
+        75 => [self::EXECUTOR, self::USER_DEPARTMENT, self::ENG_HOD, self::QA],
+
+        /* unplanned preventive planner and maintenance */
+        77 => [self::INITIATOR],
+
+        79 => [self::EXECUTOR],
+        81 => [self::ENG_HOD],
+        83 => [self::QA],
+        85 => [self::EXECUTOR, self::ENG_HOD, self::QA],
+
+        /* instrument master */
+        87 => [self::ENG_HOD],
+        89 => [self::QA],
+        91 => [self::INITIATOR, self::ENG_HOD, self::QA],
+        
+        /* field instrument master */
+        93 => [self::ENG_HOD],
+        95 => [self::QA],
+        97 => [self::INITIATOR, self::ENG_HOD, self::QA],
+        
+        /* spare instrument master */
+        99 => [self::ENG_HOD],
         101 => [self::QA],
-        102 => [self::EXECUTOR, self::HOD, self::QA],
-
-        /* unplanned preventive planner */
-        106 => [self::HOD],
-        107 => [self::USER_DEPARTMENT],
-        108 => [self::QA],
-        109 => [self::INITIATOR, self::HOD, self::USER_DEPARTMENT, self::QA],
-
-        /* unplanned preventive maintenance */
-        114 => [self::USER_DEPARTMENT],
-        115 => [self::EXECUTOR],
-        116 => [self::ENGINEERING],
-        117 => [self::QA],
-        118 => [self::USER_DEPARTMENT, self::EXECUTOR, self::ENGINEERING, self::QA],
+        103 => [self::INITIATOR, self::ENG_HOD, self::QA],
+        
+        /* equipment master */
+        105 => [self::ENG_HOD],
+        107 => [self::QA],
+        109 => [self::INITIATOR, self::ENG_HOD, self::QA],
     ];
 
     /* cancel activities notify every active user */
     private const CANCEL_ACTIVITY_IDS = [
-        6, 7, 8, 14, 15, 16, 22, 23, 24, 29, 30, 35, 36, 41, 42,
-        48, 49, 50, 56, 57, 58, 63, 64, 69, 70, 75, 76, 81, 82,
-        87, 88, 94, 95, 96, 101, 102,
+        2, 10, 16, 24, 30, 32, 38, 46,
+        58, 66, 78, 80, 88, 94, 100, 106
     ];
 
     /* notify all the users sharing the same role as the initiator */

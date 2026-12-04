@@ -11,19 +11,19 @@ class StageValidationService
 {
     private const BYPASS_VALIDATION_ACTIVITY_IDS = [
         /* cancel activity IDs */
-        1, 9, 17, 27, 33, 39, 45, 53, 61, 67, 73, 79, 85, 91, 99, 105, 113,
+        2, 10, 16, 24, 30, 32, 38, 46, 58, 66, 78, 80, 88, 94, 100, 106,
 
         /* More Info Required activity IDs */
-        6, 7, 8, 14, 15, 16, 23, 24, 25, 26, 31, 32, 37,
-        38, 43, 44, 50, 51, 52, 58, 59, 60, 65, 66,
-        71, 72, 77, 78, 83, 84, 89, 90, 96, 97, 98,
-        103, 104, 110, 111, 112, 119, 120, 121, 122,
+        4, 6, 8, 12, 14, 18, 20, 22, 26, 28, 34, 36, 40,
+        42, 44, 48, 50, 52, 54, 56, 60, 62, 64, 68, 70,
+        72, 74, 76, 82, 84, 86, 90, 92, 96, 98, 102, 104,
+        108, 110,
     ];
 
     private const RULES = [
-        /* Calibration Planner */
+        /* Calibration Planner and Management Validation */
         1 => [
-            2 => [
+            1 => [
                 'process_fields' => [
                     'year' => 'Year',
                     'block' => 'Block',
@@ -41,64 +41,149 @@ class StageValidationService
                     'hod_review_comments' => 'HOD / Designee Review Comments',
                 ],
             ],
-            4 => [
+            5 => [
                 'process_fields' => [
                     'user_dept_review_comments' => 'User Dept Review Comments',
                 ],
             ],
-            5 => [
+            7 => [
                 'process_fields' => [
                     'qa_review_comments' => 'QA Review Comments',
                 ],
             ],
         ],
 
-        /* Calibration Management */
-        5 => [
-            28 => [
+        2 => [
+            9 => [
                 'process_fields' => [
                     'comments' => 'Comments',
                 ],
             ],
-            29 => [
+            11 => [
                 'process_fields' => [
                     'implementorComments' => 'HOD/Designee Comments',
                 ],
             ],
-            30 => [
+            13 => [
+                'process_fields' => [
+                    'qaReviewComments' => 'QA Review Comments',
+                ],
+            ],
+        ],
+        
+        /* Calibration Addendum Planner and Management */
+        3 => [
+            15 => [
+                'process_fields' => [
+                    'year' => 'Year',
+                    'block' => 'Block',
+                    'area' => 'Area',
+                    'comment' => 'Comments',
+                ],
+                'grid_fields' => [
+                    'equipmentName' => 'Equipment Name',
+                    'calibrationNextDueDate' => 'Calibration Next Due Date',
+                ],
+            ],
+            17 => [
+                'process_fields' => [
+                    'hod_review_comments' => 'HOD / Designee Review Comments',
+                ],
+            ],
+            19 => [
+                'process_fields' => [
+                    'user_dept_review_comments' => 'User Dept Review Comments',
+                ],
+            ],
+            21 => [
+                'process_fields' => [
+                    'qa_review_comments' => 'QA Review Comments',
+                ],
+            ],
+        ],
+
+        4 => [
+            23 => [
+                'process_fields' => [
+                    'comments' => 'Comments',
+                ],
+            ],
+            25 => [
+                'process_fields' => [
+                    'implementorComments' => 'HOD/Designee Comment',
+                ],
+            ],
+            27 => [
                 'process_fields' => [
                     'qaReviewComments' => 'QA Review Comments',
                 ],
             ],
         ],
 
-        /* Preventive Maintenance Planner */
-        2 => [
-            10 => [
+        /* Unplanned Calibration Planner and Management Validation */
+        5 => [
+            29 => [
+                'process_fields' => [
+                    'year' => 'Year',
+                    'block' => 'Block',
+                    'area' => 'Area',
+                    'comment' => 'Comments',
+                    'instrumentType' => 'Instrument Type',
+                ],
+                'grid_fields' => [
+                    'equipmentInstrumentName' => 'Instrument Name',
+                    'plannedDate' => 'Planned Date',
+                ],
+            ],
+        ],
+
+        6 => [
+            31 => [
+                'process_fields' => [
+                    'comments' => 'Comments',
+                ],
+            ],
+            33 => [
+                'process_fields' => [
+                    'implementorComments' => 'HOD/Designee Comments',
+                ],
+            ],
+            35 => [
+                'process_fields' => [
+                    'qaReviewComments' => 'QA Review Comments',
+                ],
+            ],
+        ],
+
+        /* Preventive Planner and Management Validation */
+        7 => [
+            37 => [
+                'process_fields' => [
+                    'master_department' => 'Department',
+                ],
                 'grid_fields' => [
                     'equipmentInstrumentName' => 'Instrument Name',
                 ],
             ],
-            11 => [
+            39 => [
                 'process_fields' => [
                     'hod_review_comments' => 'HOD / Designee Review Comments',
                 ],
             ],
-            12 => [
+            41 => [
                 'process_fields' => [
                     'user_dept_review_comments' => 'QA Review Comments',
                 ],
             ],
-            13 => [
+            43 => [
                 'process_fields' => [
                     'qa_review_comments' => 'QA Approver Comments',
                 ],
             ],
         ],
 
-        /* Preventive Maintenance */
-        4 => [
-            18 => [
+        8 => [
+            45 => [
                 'process_fields' => [
                     'equipmentInstrumentName' => 'Equipment Name',
                     'equipmentInstrumentId' => 'Equipment Code',
@@ -108,17 +193,17 @@ class StageValidationService
                     'remark' => 'Remark',
                 ],
             ],
-            19 => [
+            47 => [
                 'process_fields' => [
                     'user_dept_review_comments' => 'User Department Review Comments',
                 ],
             ],
-            21 => [
+            49 => [
                 'process_fields' => [
                     'engineer_review_comments' => 'Engineering Department Review Comments',
                 ],
             ],
-            22 => [
+            53 => [
                 'process_fields' => [
                     'qa_approval_remark' => 'QA Approval Remark',
                 ],
@@ -134,111 +219,9 @@ class StageValidationService
             ],
         ],
 
-        /* Field Instrument Calibration Addendum */
-        8 => [
-            54 => [
-                'process_fields' => [
-                    'year' => 'Year',
-                    'block' => 'Block',
-                    'area' => 'Area',
-                    'comment' => 'Comments',
-                ],
-                'grid_fields' => [
-                    'equipmentName' => 'Equipment Name',
-                    'calibrationNextDueDate' => 'Calibration Next Due Date',
-                ],
-            ],
-            55 => [
-                'process_fields' => [
-                    'hod_review_comments' => 'HOD / Designee Review Comments',
-                ],
-            ],
-            56 => [
-                'process_fields' => [
-                    'user_dept_review_comments' => 'User Dept Review Comments',
-                ],
-            ],
+        /* Addendum Preventive Planner */
+        9 => [
             57 => [
-                'process_fields' => [
-                    'qa_review_comments' => 'QA Review Comments',
-                ],
-            ],
-        ],
-
-        /* Addendum Calibration Management */
-        12 => [
-            80 => [
-                'process_fields' => [
-                    'comments' => 'Comments',
-                ],
-            ],
-            81 => [
-                'process_fields' => [
-                    'implementorComments' => 'HOD/Designee Comment',
-                ],
-            ],
-            82 => [
-                'process_fields' => [
-                    'qaReviewComments' => 'QA Review Comments',
-                ],
-            ],
-        ],
-
-        /* Unplanned Calibration Planner */
-        14 => [
-            92 => [
-                'process_fields' => [
-                    'year' => 'Year',
-                    'block' => 'Block',
-                    'area' => 'Area',
-                    'comment' => 'Comments',
-                    'instrumentType' => 'Instrument Type',
-                ],
-                'grid_fields' => [
-                    'equipmentInstrumentName' => 'Instrument Name',
-                    'plannedDate' => 'Planned Date',
-                ],
-            ],
-            93 => [
-                'process_fields' => [
-                    'hod_review_comments' => 'HOD / Designee Review Comments',
-                ],
-            ],
-            94 => [
-                'process_fields' => [
-                    'user_dept_review_comments' => 'User Dept Review Comments',
-                    'user_dept_selected_department' => 'User Deptartment',
-                ],
-            ],
-            95 => [
-                'process_fields' => [
-                    'qa_review_comments' => 'QA Review Comments',
-                ],
-            ],
-        ],
-
-        /* Unplanned Calibration Management */
-        15 => [
-            100 => [
-                'process_fields' => [
-                    'comments' => 'Comments',
-                ],
-            ],
-            101 => [
-                'process_fields' => [
-                    'implementorComments' => 'HOD/Designee Comments',
-                ],
-            ],
-            102 => [
-                'process_fields' => [
-                    'qaReviewComments' => 'QA Review Comments',
-                ],
-            ],
-        ],
-
-        /* Addendum Preventive Maintenance Planner */
-        11 => [
-            74 => [
                 'process_fields' => [
                     'year' => 'Year',
                     'block' => 'Block',
@@ -250,36 +233,152 @@ class StageValidationService
                     'frequency' => 'Frequency',
                 ],
             ],
-            75 => [
+            59 => [
                 'process_fields' => [
                     'hod_review_comments' => 'HOD/Designee Comment',
                 ],
             ],
-            76 => [
+            61 => [
                 'process_fields' => [
                     'qa_review_comments' => 'QA Approver Comments',
                 ],
             ],
         ],
 
-        /* Addendm Preventive Management */
-        13 => [
-            86 => [
+        10 => [
+            65 => [
                 'process_fields' => [
+                    'equipmentInstrumentName' => 'Equipment Name',
+                    'equipmentInstrumentId' => 'Equipment Code',
                     'block' => 'Block',
                     'department' => 'Department',
                     'location' => 'Location',
                     'remark' => 'Remark',
                 ],
             ],
-            87 => [
+            67 => [
                 'process_fields' => [
-                    'engineer_review_comments' => 'HOD/Designee Review Comments',
+                    'user_dept_review_comments' => 'User Department Review Comments',
                 ],
             ],
-            88 => [
+            71 => [
                 'process_fields' => [
-                    'qa_approval_comments' => 'QA Approval Review Comments',
+                    'engineer_review_comments' => 'Engineering Department Review Comments',
+                ],
+            ],
+            75 => [
+                'process_fields' => [
+                    'qa_approval_remark' => 'QA Approval Remark',
+                ],
+                'conditional_fields' => [
+                    [
+                        'when_key'   => 'qa_approval_remark',
+                        'when_value' => 'If Any Other',
+                        'required'   => [
+                            'qa_approval_comments' => 'QA Approval Comments',
+                        ],
+                    ],
+                ],
+            ],
+        ],
+
+        /* unplanned preventive planner and maintenance */
+        11 => [
+            77 => [
+                'process_fields' => [
+                    'year' => 'Year',
+                    'block' => 'Block',
+                    // 'instrumentType' => 'Instrument Type',
+                    'comment' => 'Comment',
+                ],
+                'grid_fields' => [
+                    'equipmentInstrumentName' => 'Instrument Name',
+                    'frequency' => 'Frequency',
+                ],
+            ],
+        ],
+        
+        12 => [
+            79 => [
+                'process_fields' => [
+                    'equipmentInstrumentName' => 'Equipment Name',
+                    'equipmentInstrumentId' => 'Equipment Code',
+                    'block' => 'Block',
+                    'department' => 'Department',
+                    'location' => 'Location',
+                    'remark' => 'Remark',
+                ],
+            ],
+            83 => [
+                'process_fields' => [
+                    'engineer_review_comments' => 'Engineering Department Review Comments',
+                ],
+            ],
+            85 => [
+                'process_fields' => [
+                    'qa_approval_remark' => 'QA Approval Remark',
+                ],
+                'conditional_fields' => [
+                    [
+                        'when_key'   => 'qa_approval_remark',
+                        'when_value' => 'If Any Other',
+                        'required'   => [
+                            'qa_approval_comments' => 'QA Approval Comments',
+                        ],
+                    ],
+                ],
+            ],
+        ],
+
+        /* masters validation */
+        13 => [
+            89 => [
+                'process_fields' => [
+                    'hod_review_comments' => 'HOD/Designee Review Comments',
+                ],
+            ],
+            91 => [
+                'process_fields' => [
+                    'qa_review_comments' => 'QA Approval Comment',
+                ],
+            ],
+        ],
+
+        14 => [
+            95 => [
+                'process_fields' => [
+                    'hod_review_comments' => 'HOD/Designee Review Comments',
+                ],
+            ],
+            97 => [
+                'process_fields' => [
+                    'qa_review_comments' => 'QA Approval Comment',
+                ],
+            ],
+        ],
+
+        15 => [
+            101 => [
+                'process_fields' => [
+                    'hod_review_comments' => 'HOD/Designee Review Comments',
+                ],
+            ],
+            103 => [
+                'process_fields' => [
+                    'qa_review_comments' => 'QA Approval Comment',
+                ],
+            ],
+        ],
+
+        16 => [
+            107 => [
+                'process_fields' => [
+                    'hod_review_comments' => 'HOD/Designee Review Comments',
+                ],
+            ],
+            109 => [
+                'process_fields' => [
+                    'qa_review_comments' => 'QA Approval Comment',
                 ],
             ],
         ],
