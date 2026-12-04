@@ -200,7 +200,7 @@ class ActivityNotificationService
             }
             $kind = match (true) {
                 $isCancel => self::KIND_CANCEL,
-                in_array(self::INITIATOR, $roles, true) => self::KIND_UPDATE,
+                $activity->toStage->name === 'Closed - Done' => self::KIND_UPDATE,
                 default => self::KIND_ACTION,
             };
             foreach (self::findUsers($roles) as $user) {
@@ -297,13 +297,15 @@ class ActivityNotificationService
                 "{$subject} was moved from {$fromStage} to {$toStage} by {$actor}. Your action is required as {$role}.",
                 $roleNote,
             ],
+            
             self::KIND_UPDATE => [
-                'Update',
-                "Update: {$recordNumber} is now at {$toStage}",
-                "{$recordNumber} was updated",
-                "{$subject} was moved from {$fromStage} to {$toStage} by {$actor}. No further action is required from you.",
+                'Closed',
+                "Closed: {$recordNumber}",
+                "{$recordNumber} was closed",
+                "{$subject} has been closed by {$actor}. No further action is required from you.",
                 $roleNote,
             ],
+
             default => [
                 'Cancelled',
                 "Cancelled: {$recordNumber}",
@@ -376,22 +378,32 @@ class ActivityNotificationService
                 return;
             }
 
-            $recordNumber = self::resolveRecordNumber($record);
-            $processName = $record->process?->name ?? 'Process Record';
-            $subject = "{$recordNumber} ({$processName})";
+            $number = self::resolveRecordNumber($record);
+            $subject = "{$number} (" . ($record->process?->name ?? 'Process Record') . ')';
             $actor = Auth::user()?->name ?? 'System';
-            $fromStage = $activity->fromStage?->name;
-            $toStage = $activity->toStage->name;
+            $from = $activity->fromStage?->name;
+            $to = $activity->toStage->name;
 
-            if (in_array($activity->id, self::CANCEL_ACTIVITY_IDS, true)) {
-                $title = "Cancelled: {$recordNumber}";
-                $message = "{$subject} was cancelled by {$actor}.";
-            } else {
-                $title = "Update: {$recordNumber} is now at {$toStage}";
-                $message = "{$subject} was moved from {$fromStage} to {$toStage} by {$actor}.";
-            }
+            [$title, $message] = match (true) {
+                $to === 'Closed - Cancelled' => [
+                    "Cancelled: {$number}",
+                    "{$subject} was cancelled by {$actor}.",
+                ],
+                $to === 'Closed - Done' => [
+                    "Closed: {$number}",
+                    "{$subject} has been closed by {$actor}.",
+                ],
+                $activity->name === 'More Info Required' => [
+                    "Sent back: {$number} is now at {$to}",
+                    "{$subject} was sent back from {$from} to {$to} by {$actor} for more information.",
+                ],
+                default => [
+                    "Update: {$number} is now at {$to}",
+                    "{$subject} was moved from {$from} to {$to} by {$actor}.",
+                ],
+            };
 
-            RecordNotification::query()
+            $count = RecordNotification::query()
                 ->where('record_type', $record->getMorphClass())
                 ->where('record_id', $record->getKey())
                 ->where('status', RecordNotification::STATUS_COMPLETED)
@@ -400,6 +412,12 @@ class ActivityNotificationService
                     'title' => $title,
                     'message' => $message,
                 ]);
+
+            \Log::info('NOTIFICATION STAGE SYNC', [
+                'record_id' => $record->getKey(),
+                'activity_id' => $activity->id,
+                'rows_updated' => $count,
+            ]);
         } catch (\Throwable $e) {
             self::logError('NOTIFICATION STAGE SYNC ERROR', $e);
         }

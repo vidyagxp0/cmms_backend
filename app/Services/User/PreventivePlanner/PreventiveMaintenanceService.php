@@ -1237,6 +1237,7 @@ class PreventiveMaintenanceService
             );
 
             ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+            ActivityNotificationService::syncCompletedStage($processRecord, $activity);
 
             /* load latest data */
             $processRecord->load([

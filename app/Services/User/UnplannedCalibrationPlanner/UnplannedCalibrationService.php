@@ -979,6 +979,8 @@ class UnplannedCalibrationService
             );
 
             ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+            ActivityNotificationService::syncCompletedStage($processRecord, $activity);
+
             $processRecord->load(['process', 'stage', 'department', 'initiator']);
 
             return ResponseHelper::success([

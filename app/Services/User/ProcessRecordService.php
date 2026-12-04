@@ -236,7 +236,7 @@ class ProcessRecordService
                     'Opened' => 'Executor',
                     'User Department Review' => 'User Department Reviewer',
                     'Checklist Completion' => 'Executor',
-                    'Engineering HOD/Designee Review' => 'Engineering Department Reviewer',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
                     'Approved By QA' => 'QA Approver',
                 ],
 

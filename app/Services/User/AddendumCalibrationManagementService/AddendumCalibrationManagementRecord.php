@@ -1417,7 +1417,9 @@ class AddendumCalibrationManagementRecord
                 Auth::id()
             );
 
-            ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+            ActivityNotificationService::notify($processRecord, $activity, $request->comment);            
+            ActivityNotificationService::syncCompletedStage($processRecord, $activity);
+            
             DB::commit();
 
             /* load latest data */

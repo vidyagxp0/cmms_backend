@@ -972,7 +972,9 @@ class AddendumFieldInstrumentService
                 Auth::id()
             );
 
-            ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+            ActivityNotificationService::notify($processRecord, $activity, $request->comment);     
+            ActivityNotificationService::syncCompletedStage($processRecord, $activity);
+            
             $processRecord->load(['process', 'stage', 'department', 'initiator']);
 
             return ResponseHelper::success([
