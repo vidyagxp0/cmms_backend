@@ -10,7 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-class FIeldInstrumentReportService
+class FieldInstrumentReportService
 {
     /* shown in the header row under the title (the field instrument record has no document number / type of its own) */
     private const DEFAULT_DOCUMENT_NUMBER = '-';

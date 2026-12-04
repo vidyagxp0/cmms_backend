@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\User\EquipmentMasterRequest;
 use App\Http\Requests\User\RecordActivityRequest;
 use App\Services\User\FieldInstrumentMaster\FieldInstrumentMasterService;
-use App\Services\UserReport\FIeldInstrumentReportService;
+use App\Services\UserReport\FieldInstrumentReportService;
 use Illuminate\Http\Request;
 
 class FieldInstrumentMasterController extends Controller
@@ -143,7 +143,7 @@ class FieldInstrumentMasterController extends Controller
     public function fieldInstrumentSingleReport($id) 
     {
         try {
-            return FIeldInstrumentReportService::generateFieldInstrumentReport(
+            return FieldInstrumentReportService::generateFieldInstrumentReport(
                 $id
             );
         } catch (\Exception $e) {
