@@ -26,9 +26,20 @@ class ProcessRecordService
         'qaReviewAttachment' => 'QA Review Attachment',
     ];
 
+    /* calibration planner/addendum/unplanned */
     public static function getCalibrationPlannerRecords(Request $request)
     {
         return self::getRecordsByProcessName($request, 'Calibration Planner');
+    }
+
+    public static function getAddendumFieldInstrumentRecords(Request $request)
+    {
+        return self::getRecordsByProcessName($request, 'Addendum Calibration');
+    }
+
+    public static function getUnplannedCalibrationRecords(Request $request)
+    {
+        return self::getRecordsByProcessName($request, 'Unplanned Calibration Planner');
     }
 
     public static function getCalibrationManagementRecords(Request $request)
@@ -40,9 +51,15 @@ class ProcessRecordService
         ]);
     }
 
+    /* preventive planner/addendum/unplanned */
     public static function getPreventiveMaintenancePlannerRecords(Request $request)
     {
-        return self::getRecordsByProcessName($request, 'Preventive Maintenance Planner');
+        return self::getRecordsByProcessName($request, 'Preventive Planner');
+    }
+    
+    public static function getPrevetineAddendumRecords(Request $request)
+    {
+        return self::getRecordsByProcessName($request, 'Addendum Preventive');
     }
 
      public static function getUnplannedPreventivePlannerRecords(Request $request)
@@ -54,83 +71,26 @@ class ProcessRecordService
     {
         return self::getRecordsByProcessName($request, [
             'Preventive Maintenance',
+            'Addendum Preventive Maintenance',
             'Unplanned Preventive Maintenance',
-            'Addendum Preventive Management',
         ]);
     }
 
-    public static function getFieldInstrumentPlannerRecords(Request $request)
-    {
-        return self::getRecordsByProcessName($request, 'Field Instrument Planner');
-    }
+    // public static function getCalibrationManagementAddendumRecords(Request $request)
+    // {
+    //     return self::getRecordsByProcessName($request, 'Addendum Calibration Management');
+    // }
 
-    public static function getAllFieldInstrumentPlannerRecords(Request $request)
-    {
-        return self::getAllRecordsByProcessName($request, 'Field Instrument Planner');
-    }
+    // public static function getPrevetiveManagementAddendumRecords(Request $request)
+    // {
+    //     return self::getRecordsByProcessName($request, 'Addendum Preventive Management');
+    // }
 
-    public static function getAddendumFieldInstrumentRecords(Request $request)
-    {
-        return self::getRecordsByProcessName($request, 'Field Instrument Calibration Addendum');
-    }
 
-    public static function getPrevetineAddendumRecords(Request $request)
-    {
-        return self::getRecordsByProcessName($request, 'Preventive Addendum');
-    }
-
-    public static function getCalibrationManagementAddendumRecords(Request $request)
-    {
-        return self::getRecordsByProcessName($request, 'Addendum Calibration Management');
-    }
-
-    public static function getPrevetiveManagementAddendumRecords(Request $request)
-    {
-        return self::getRecordsByProcessName($request, 'Addendum Preventive Management');
-    }
-
-    public static function getUnplannedCalibrationRecords(Request $request)
-    {
-        return self::getRecordsByProcessName($request, 'Unplanned Calibration Planner');
-    }
-
-    public static function getUnplannedCalibrationManagementRecords(Request $request)
-    {
-        return self::getRecordsByProcessName($request, 'Unplanned Calibration Management');
-    }
-
-    /* fetch non-paginated records for a process, with search + status + date range filters */
-    private static function getAllRecordsByProcessName(Request $request, string $processName)
-    {
-        try {
-            $records = ProcessRecord::with(['process', 'department', 'initiator', 'stage'])
-                ->whereHas('process', fn($query) => $query->where('name', $processName))
-                ->when($request->search, function ($query) use ($request) {
-                    $search = $request->search;
-
-                    $query->where(function ($query) use ($search) {
-                        $query->where('short_description', 'like', "%{$search}%")
-                            ->orWhereHas('process', fn($q) => $q->where('name', 'like', "%{$search}%"))
-                            ->orWhereHas('initiator', fn($q) => $q->where('name', 'like', "%{$search}%"))
-                            ->orWhereHas('department', fn($q) => $q->where('name', 'like', "%{$search}%"));
-                    });
-                })                
-                ->when($request->process, function ($query) use ($request) {
-                    $query->whereHas('process', fn($q) => $q->where('name', $request->process));
-                })
-                ->when($request->status, function ($query) use ($request) {
-                    $query->whereHas('stage', fn($q) => $q->where('name', $request->status));
-                })
-                ->when($request->from_date, fn($query) => $query->whereDate('initiation_date', '>=', $request->from_date))
-                ->when($request->to_date, fn($query) => $query->whereDate('initiation_date', '<=', $request->to_date))
-                ->orderBy('id', 'desc')
-                ->get();
-
-            return ResponseHelper::success($records, 'Process records fetched successfully.');
-        } catch (\Exception $e) {
-            return ResponseHelper::error($e->getMessage(), 500);
-        }
-    }
+    // public static function getUnplannedCalibrationManagementRecords(Request $request)
+    // {
+    //     return self::getRecordsByProcessName($request, 'Unplanned Calibration Management');
+    // }
 
     /* fetch paginated records for one or more processes, with search + status + child_type + date range filters */
     private static function getRecordsByProcessName(Request $request, string|array $processNames)
@@ -232,23 +192,23 @@ class ProcessRecordService
                 /* 2 - Calibration Management */
                 2 => [
                     'Opened' => 'Executor',
-                    'Reviewed By HOD/Designee' => 'HOD/Designee',
-                    'Verified By QA' => 'QA Approver',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
+                    'QA Approval' => 'QA Approver',
                 ],
 
                 /* 3 - Addendum Calibration */
                 3 => [
                     'Opened' => 'Initiator',
-                    'Reviewed By HOD/Designee' => 'HOD/Designee',
-                    'Reviewed By User Department' => 'User Department Reviewer',
-                    'Pending QA Approval' => 'QA Approver',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
+                    'User Department Review' => 'User Department Reviewer',
+                    'QA Approval' => 'QA Approver',
                 ],
 
                 /* 4 - Addendum Calibration Management */
                 4 => [
                     'Opened' => 'Executor',
-                    'Reviewed By HOD/Designee' => 'HOD/Designee',
-                    'Verified By QA' => 'QA Approver',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
+                    'QA Approval' => 'QA Approver',
                 ],
 
                 /* 5 - Unplanned Calibration Planner */
@@ -259,41 +219,41 @@ class ProcessRecordService
                 /* 6 - Unplanned Calibration Management */
                 6 => [
                     'Opened' => 'Executor',
-                    'Reviewed By HOD/Designee' => 'HOD/Designee',
-                    'Verified By QA' => 'QA Approver',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
+                    'QA Approval' => 'QA Approver',
                 ],
 
                 /* 7 - Preventive Planner */
                 7 => [
                     'Opened' => 'Initiator',
-                    'Reviewed By (HOD/Designee)' => 'HOD/Designee',
-                    'User Department Review (HOD/Designee)' => 'User Department Reviewer',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
+                    'User Department Review' => 'User Department Reviewer',
                     'QA Approval' => 'QA Approver',
                 ],
 
                 /* 8 - Preventive Maintenance */
                 8 => [
                     'Opened' => 'Executor',
-                    'Reviewed By (User Department)' => 'User Department Reviewer',
+                    'User Department Review' => 'User Department Reviewer',
                     'Checklist Completion' => 'Executor',
-                    'Reviewed By (Engineering Department)' => 'Engineering Department Reviewer',
+                    'Engineering HOD/Designee Review' => 'Engineering Department Reviewer',
                     'Approved By QA' => 'QA Approver',
                 ],
 
                 /* 9 - Addendum Preventive */
                 9 => [
                     'Opened' => 'Initiator',
-                    'Reviewed By (HOD/Designee)' => 'HOD/Designee',
-                    'User Department Review (HOD/Designee)' => 'User Department Reviewer',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
+                    'User Department Review' => 'User Department Reviewer',
                     'QA Approval' => 'QA Approver',
                 ],
 
                 /* 10 - Addendum Preventive Maintenance */
                 10 => [
                     'Opened' => 'Executor',
-                    'Reviewed By (User Department)' => 'User Department Reviewer',
+                    'User Department Review' => 'User Department Reviewer',
                     'Checklist Completion' => 'Executor',
-                    'Reviewed By (Engineering Department)' => 'Engineering Department Reviewer',
+                    'Engineering HOD/Designee Review' => 'Engineering Department Reviewer',
                     'Approved By QA' => 'QA Approver',
                 ],
 
@@ -305,7 +265,8 @@ class ProcessRecordService
                 /* 12 - Unplanned Preventive Maintenance */
                 12 => [
                     'Opened' => 'Executor',
-                    'Reviewed By (Engineering Department)' => 'Engineering Department Reviewer',
+                    'Checklist Completion' => 'Executor',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
                     'Approved By QA' => 'QA Approver',
                 ],
 

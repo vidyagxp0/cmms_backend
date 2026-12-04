@@ -71,30 +71,6 @@ class ProcessRecordController extends Controller
         }
     }
 
-    public function getFieldInstrumentPlannerRecords(Request $request)
-    {
-        try {
-            return ProcessRecordService::getFieldInstrumentPlannerRecords($request);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to retrieve Records.',
-            ], 500);
-        }
-    }
-
-    public function getAllFieldInstrumentPlannerRecords(Request $request)
-    {
-        try {
-            return ProcessRecordService::getAllFieldInstrumentPlannerRecords($request);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to retrieve Records.',
-            ], 500);
-        }
-    }
-
     /* Addendum Field Instrument Planner Record */
     public function getAddendumFieldInstrumentRecords(Request $request)
     {
@@ -121,31 +97,6 @@ class ProcessRecordController extends Controller
         }
     }
 
-    /* calibration management addendum */
-    public function getCalibrationManagementAddendumRecords(Request $request)
-    {
-        try {
-            return ProcessRecordService::getCalibrationManagementAddendumRecords($request);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to retrieve Records.',
-            ], 500);
-        }
-    }
-
-    /* preventive management addendum */
-    public function getPrevetiveManagementAddendumRecords(Request $request)
-    {
-        try {
-            return ProcessRecordService::getPrevetiveManagementAddendumRecords($request);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to retrieve Records.',
-            ], 500);
-        }
-    }
 
     /* unplanned calibration */
     public function getUnplannedCalibrationRecords(Request $request)
@@ -160,18 +111,6 @@ class ProcessRecordController extends Controller
         }
     }
 
-    /* unplanned calibration management */
-    public function getUnplannedCalibrationManagementRecords(Request $request)
-    {
-        try {
-            return ProcessRecordService::getUnplannedCalibrationManagementRecords($request);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to retrieve Records.',
-            ], 500);
-        }
-    }
     
     /* generate record number for a process */
     public function generateRecordNumber($processId)

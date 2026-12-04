@@ -366,15 +366,40 @@ class ActivityNotificationService
     }
 
     /* update stage ID in notification table */
-    public static function syncCompletedStage(Model $record, int $fromStageId, int $toStageId): void
+    public static function syncCompletedStage(Model $record, Activity $activity): void
     {
         try {
+            $activity->loadMissing(['fromStage', 'toStage']);
+            $record->loadMissing('process');
+
+            if (!$activity->toStage) {
+                return;
+            }
+
+            $recordNumber = self::resolveRecordNumber($record);
+            $processName = $record->process?->name ?? 'Process Record';
+            $subject = "{$recordNumber} ({$processName})";
+            $actor = Auth::user()?->name ?? 'System';
+            $fromStage = $activity->fromStage?->name;
+            $toStage = $activity->toStage->name;
+
+            if (in_array($activity->id, self::CANCEL_ACTIVITY_IDS, true)) {
+                $title = "Cancelled: {$recordNumber}";
+                $message = "{$subject} was cancelled by {$actor}.";
+            } else {
+                $title = "Update: {$recordNumber} is now at {$toStage}";
+                $message = "{$subject} was moved from {$fromStage} to {$toStage} by {$actor}.";
+            }
+
             RecordNotification::query()
                 ->where('record_type', $record->getMorphClass())
                 ->where('record_id', $record->getKey())
-                ->where('stage_id', $fromStageId)
                 ->where('status', RecordNotification::STATUS_COMPLETED)
-                ->update(['stage_id' => $toStageId]);
+                ->update([
+                    'stage_id' => $activity->toStage->id,
+                    'title' => $title,
+                    'message' => $message,
+                ]);
         } catch (\Throwable $e) {
             self::logError('NOTIFICATION STAGE SYNC ERROR', $e);
         }
