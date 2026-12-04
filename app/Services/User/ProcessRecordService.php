@@ -224,8 +224,8 @@ class ProcessRecordService
                 /* 1 - Calibration Planner */
                 1 => [
                     'Opened' => 'Initiator',
-                    'Reviewed By (HOD/Designee)' => 'HOD/Designee',
-                    'User Department Review (User HOD/Designee)' => 'User Department Reviewer',
+                    'Engineering HOD/Designee Review' => 'HOD/Designee',
+                    'User Department Review' => 'User Department Reviewer',
                     'QA Approval' => 'QA Approver',
                 ],
 

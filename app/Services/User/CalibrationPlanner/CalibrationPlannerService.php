@@ -980,6 +980,13 @@ class CalibrationPlannerService
             );
 
             ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+
+            ActivityNotificationService::syncCompletedStage(
+                $processRecord,
+                (int) $currentStage->id,
+                (int) $targetStage->id
+            );
+
             $processRecord->load(['process', 'stage', 'department', 'initiator']);
 
             return ResponseHelper::success([

@@ -364,4 +364,19 @@ class ActivityNotificationService
             'line' => $e->getLine(),
         ]);
     }
+
+    /* update stage ID in notification table */
+    public static function syncCompletedStage(Model $record, int $fromStageId, int $toStageId): void
+    {
+        try {
+            RecordNotification::query()
+                ->where('record_type', $record->getMorphClass())
+                ->where('record_id', $record->getKey())
+                ->where('stage_id', $fromStageId)
+                ->where('status', RecordNotification::STATUS_COMPLETED)
+                ->update(['stage_id' => $toStageId]);
+        } catch (\Throwable $e) {
+            self::logError('NOTIFICATION STAGE SYNC ERROR', $e);
+        }
+    }
 }
