@@ -22,6 +22,7 @@ class ProcessRecord extends Model
         'equipment_id',
         'frequency',
         'master_data',
+        'planned_month'
     ];
 
     protected function casts(): array
