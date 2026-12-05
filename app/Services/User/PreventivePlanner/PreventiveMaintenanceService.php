@@ -79,7 +79,7 @@ class PreventiveMaintenanceService
                 'frequency' => $request->frequency,
                 'parent_id' => $request->parent_id,
                 'is_child' => $request->is_child,
-                'planned_month' => $request->planned_month,
+                'planned_month' => $request->eligible_months,
             ]);
 
             /* Store grid data */
