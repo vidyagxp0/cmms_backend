@@ -120,24 +120,6 @@ class AddendumFieldInstrumentService
         }
     }
 
-    /* fetch a single process record with related data */
-    public static function getAddendumFieldInstrumentPlanner($id)
-    {
-        try {
-            $processRecord = ProcessRecord::with([
-                'process',
-                'stage',
-                'department',
-                'initiator',
-                'gridRecords',
-                'checklistRecords',
-            ])->findOrFail($id);
-
-            return ResponseHelper::success($processRecord, 'Process record fetched successfully.');
-        } catch (\Exception $e) {
-            return ResponseHelper::error('Process record not found.', 404);
-        }
-    }
 
     /* update an existing process record and log the diff */
     public static function updateAddendumFieldInstrumentPlanner(

@@ -32,11 +32,6 @@ class CalibrationPlannerDetailService
         } catch (ModelNotFoundException $e) {
             return ResponseHelper::error('Process record not found.', 404);
         } catch (\Throwable $e) {
-            \Log::error('CALIBRATION PLANNER SHOW ERROR', [
-                'message' => $e->getMessage(),
-                'file' => $e->getFile(),
-                'line' => $e->getLine(),
-            ]);
             return ResponseHelper::error($e->getMessage(), 500);
         }
     }

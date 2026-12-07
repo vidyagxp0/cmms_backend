@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Services\User\AddendumFieldInstrument\AddendumCalibrationDetailService;
 use App\Services\User\AddendumFieldInstrument\AddendumFieldInstrumentAuditService;
 use App\Services\User\AddendumFieldInstrument\AddendumFieldInstrumentService;
 use App\Services\UserReport\AddendumFieldInstrumentReportService;
@@ -28,7 +29,7 @@ class AddendumFieldInstrumentController extends Controller
     public function show($id)
     {
         try {
-            return AddendumFieldInstrumentService::getAddendumFieldInstrumentPlanner($id);
+            return AddendumCalibrationDetailService::getAddendumCalibrationPlannerRecord($id);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

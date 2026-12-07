@@ -5,6 +5,7 @@ namespace App\Services\User\AddendumCalibrationManagementService;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
+use App\Services\User\AddendumFieldInstrument\AddendumCalibrationDetailService;
 use App\Services\User\ProcessRecordService;
 use App\Http\Requests\User\RecordActivityRequest;
 use App\Models\ProcessRecord;
@@ -144,7 +145,7 @@ class AddendumCalibrationManagementRecord
         }
     }
 
-    /* get process record details */
+    /* Get process record details */
     public static function getAddendumCalibrationManagementRecord($id)
     {
         try {
@@ -154,10 +155,10 @@ class AddendumCalibrationManagementRecord
                 'department',
                 'initiator',
                 'gridRecords',
-                'checklistRecords'
+                'checklistRecords',
             ])->findOrFail($id);
 
-            /* get data from record activity history for QA verification */
+            /* QA verification date from history */
             $qaVerifiedAt = RecordActivityHistory::where(
                 'process_record_id',
                 $processRecord->id
@@ -168,19 +169,193 @@ class AddendumCalibrationManagementRecord
                 ->latest('performed_at')
                 ->value('performed_at');
 
-            /* pass data here */
             $processRecord->qaVerifiedAt = $qaVerifiedAt;
+
+            /* Sync next calibration due date */
+            self::syncMasterInstrumentDueDates($processRecord);
+
+            /* Refresh parent planner calibration dates */
+            if ($processRecord->parent_id) {
+                AddendumCalibrationDetailService::syncPlannerDates(
+                    $processRecord->parent_id
+                );
+            }
 
             return ResponseHelper::success(
                 $processRecord,
                 'Process record fetched successfully.'
             );
-        } catch (\Exception $e) {
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return ResponseHelper::error(
                 'Process record not found.',
                 404
             );
+        } catch (\Throwable $e) {
+            return ResponseHelper::error(
+                $e->getMessage(),
+                500
+            );
         }
+    }
+    /* Sync next due date from parent planner row */
+    private static function syncMasterInstrumentDueDates(
+        ProcessRecord $record
+    ): void {
+        if (
+            empty($record->parent_id) ||
+            $record->row_id === null ||
+            $record->row_id === ''
+        ) {
+            return;
+        }
+
+        $parent = ProcessRecord::with('gridRecords')
+            ->where('process_id', 3)
+            ->find($record->parent_id);
+
+        if (!$parent) {
+            return;
+        }
+
+        $childRowId = trim((string) $record->row_id);
+        $nextDueDate = null;
+
+        /* Find matching parent planner row */
+        foreach ($parent->gridRecords as $parentGrid) {
+            $rows = self::decodeMasterGrid($parentGrid->grid_data);
+
+            foreach ($rows as $index => $parentRow) {
+                if (!is_array($parentRow)) {
+                    continue;
+                }
+
+                $parentRowId = self::readMasterField(
+                    $parentRow,
+                    'row_id'
+                );
+
+                if ($parentRowId === null || $parentRowId === '') {
+                    $parentRowId = $index + 1;
+                }
+
+                if (trim((string) $parentRowId) !== $childRowId) {
+                    continue;
+                }
+
+                $dueDate = self::readMasterField(
+                    $parentRow,
+                    'calibrationNextDueDate'
+                );
+
+                $category = self::readMasterField(
+                    $parentRow,
+                    'category'
+                );
+
+                /* Calculate next due date based on category */
+                $nextDueDate =
+                    AddendumCalibrationDetailService::calculateNextDueDate(
+                        $dueDate,
+                        $category
+                    );
+
+                break 2;
+            }
+        }
+
+        if ($nextDueDate === null) {
+            return;
+        }
+
+        /* Update master instruments details grid */
+        foreach ($record->gridRecords as $gridRecord) {
+            $original = self::decodeMasterGrid(
+                $gridRecord->grid_data
+            );
+
+            if (empty($original)) {
+                continue;
+            }
+
+            $groups = $original;
+
+            foreach ($groups as $groupIndex => $group) {
+                if (
+                    !is_array($group) ||
+                    ($group['name'] ?? null) !== 'masterInstrumentsDetails' ||
+                    !is_array($group['rows'] ?? null)
+                ) {
+                    continue;
+                }
+
+                foreach ($group['rows'] as $rowIndex => $row) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+
+                    $group['rows'][$rowIndex] = self::writeMasterField(
+                        $row,
+                        'calibrationNextDueDate',
+                        $nextDueDate
+                    );
+                }
+
+                $groups[$groupIndex] = $group;
+            }
+
+            if ($groups !== $original) {
+                DB::table('grid_records')
+                    ->where('id', $gridRecord->id)
+                    ->update([
+                        'grid_data' => json_encode(
+                            $groups,
+                            JSON_UNESCAPED_UNICODE |
+                            JSON_UNESCAPED_SLASHES
+                        ),
+                        'updated_at' => now(),
+                    ]);
+            }
+
+            $gridRecord->setAttribute('grid_data', $groups);
+        }
+    }
+
+    /* Decode grid data */
+    private static function decodeMasterGrid($value): array
+    {
+        if (is_string($value)) {
+            $value = json_decode($value, true);
+        }
+
+        return is_array($value) ? $value : [];
+    }
+
+    /* Read nested grid field */
+    private static function readMasterField(array $row, string $key)
+    {
+        $value = $row[$key] ?? null;
+
+        while (is_array($value)) {
+            $value = $value['value'] ?? null;
+        }
+
+        return $value;
+    }
+
+    /* Update master grid field */
+    private static function writeMasterField(
+        array $row,
+        string $key,
+        $value
+    ): array {
+        $field = isset($row[$key]) && is_array($row[$key])
+            ? $row[$key]
+            : ['key' => $key, 'label' => $key];
+
+        $field['value'] = $value;
+        $row[$key] = $field;
+
+        return $row;
     }
 
     /* update process record */
@@ -828,11 +1003,11 @@ class AddendumCalibrationManagementRecord
         }
 
         $known = [
-            'calibrationResults'       => 'Calibration Results',
+            'calibrationResults' => 'Calibration Results',
             'masterInstrumentsDetails' => 'Master Instruments Details',
-            'masterInstruments'        => 'Master Instruments Details',
-            'instrumentDetails'        => 'Instrument Details',
-            'testResults'              => 'Test Results',
+            'masterInstruments' => 'Master Instruments Details',
+            'instrumentDetails' => 'Instrument Details',
+            'testResults' => 'Test Results',
         ];
 
         if (isset($known[$name])) {
@@ -890,14 +1065,14 @@ class AddendumCalibrationManagementRecord
 
         $oldGrids = self::indexGridsByName(
             $isMultiGrid
-                ? $oldData
-                : [['name' => null, 'rows' => $oldData]]
+            ? $oldData
+            : [['name' => null, 'rows' => $oldData]]
         );
 
         $newGrids = self::indexGridsByName(
             $isMultiGrid
-                ? $newData
-                : [['name' => null, 'rows' => $newData]]
+            ? $newData
+            : [['name' => null, 'rows' => $newData]]
         );
 
         $allGridKeys = array_values(array_unique(array_merge(
@@ -916,8 +1091,8 @@ class AddendumCalibrationManagementRecord
             $gridLabel = self::formatGridTitle(
                 $gridName,
                 $newGrid['label']
-                    ?? $oldGrid['label']
-                    ?? null
+                ?? $oldGrid['label']
+                ?? null
             );
 
             $oldRows = isset($oldGrid['rows']) && is_array($oldGrid['rows'])
@@ -1097,9 +1272,12 @@ class AddendumCalibrationManagementRecord
 
     private static function isEmptyValue($value): bool
     {
-        if ($value === null) return true;
-        if (is_string($value)) return trim($value) === '';
-        if (is_array($value)) return empty($value);
+        if ($value === null)
+            return true;
+        if (is_string($value))
+            return trim($value) === '';
+        if (is_array($value))
+            return empty($value);
 
         return false;
     }
@@ -1142,16 +1320,18 @@ class AddendumCalibrationManagementRecord
 
         /* Row represented as label => {Key,Label,Value}. */
         foreach ($row as $fieldKey => $field) {
-            if (in_array($fieldKey, [
-                'id',
-                '_rowId',
-                'row_id',
-                'grid_record_id',
-                'process_record_id',
-                'created_at',
-                'updated_at',
-                'rows',
-            ], true)) {
+            if (
+                in_array($fieldKey, [
+                    'id',
+                    '_rowId',
+                    'row_id',
+                    'grid_record_id',
+                    'process_record_id',
+                    'created_at',
+                    'updated_at',
+                    'rows',
+                ], true)
+            ) {
                 continue;
             }
 
@@ -1417,9 +1597,9 @@ class AddendumCalibrationManagementRecord
                 Auth::id()
             );
 
-            ActivityNotificationService::notify($processRecord, $activity, $request->comment);            
+            ActivityNotificationService::notify($processRecord, $activity, $request->comment);
             ActivityNotificationService::syncCompletedStage($processRecord, $activity);
-            
+
             DB::commit();
 
             /* load latest data */
