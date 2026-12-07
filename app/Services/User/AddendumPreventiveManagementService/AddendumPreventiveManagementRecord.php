@@ -75,6 +75,11 @@ class AddendumPreventiveManagementRecord
                 'row_id' => $request->row_id,
                 'child_type' => $request->childType,
                 'process_data' => $processData,
+                'equipment_id' => $request->equipment_id,
+                'frequency' => $request->frequency,
+                'parent_id' => $request->parent_id,
+                'is_child' => $request->is_child,
+                'planned_month' => $request->eligible_months,
             ]);
 
             /* Store grid data */
