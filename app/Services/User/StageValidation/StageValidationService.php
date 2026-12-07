@@ -158,18 +158,14 @@ class StageValidationService
         /* Preventive Planner and Management Validation */
         7 => [
             37 => [
-                57 => [
-                    'process_fields' => [
-                        'master_department' => 'Department',
-                        'year' => 'Year',
-                        'block' => 'Block',
-                        'comment' => 'Comment',
-                    ],
-                    'grid_fields' => [
-                        'equipmentInstrumentName' => 'Instrument Name',
-                    ],
-                    'monthly_schedule_required' => true,
+                'process_fields' => [
+                    'master_department' => 'Department',
+                    'comment' => 'Comment',
                 ],
+                'grid_fields' => [
+                    'equipmentInstrumentName' => 'Instrument Name',
+                ],
+                'monthly_schedule_required' => true,
             ],
             39 => [
                 'process_fields' => [
@@ -179,6 +175,7 @@ class StageValidationService
             41 => [
                 'process_fields' => [
                     'user_dept_review_comments' => 'QA Review Comments',
+                    'user_dept_selected_department' => 'User Department',
                 ],
             ],
             43 => [
@@ -201,12 +198,19 @@ class StageValidationService
             ],
             47 => [
                 'process_fields' => [
+                    'user_dept_selected_department' => 'User Department',
                     'user_dept_review_comments' => 'User Department Review Comments',
                 ],
             ],
             51 => [
                 'process_fields' => [
                     'engineer_review_comments' => 'Engineering Department Review Comments',
+                ],
+            ],
+            53 => [
+                'process_fields' => [
+                    'user_dept_second_selected_department' => 'User Department',
+                    'user_dept_second_review_comments' => 'User Department Review Comments',
                 ],
             ],
             55 => [
@@ -245,6 +249,7 @@ class StageValidationService
             ],
             61 => [
                 'process_fields' => [
+                    'user_dept_selected_department' => 'User Department',
                     'user_dept_review_comments' => 'User Department Comments',
                 ],
             ],
@@ -268,12 +273,19 @@ class StageValidationService
             ],
             67 => [
                 'process_fields' => [
+                    'user_dept_selected_department' => 'User Department',
                     'user_dept_review_comments' => 'User Department Review Comments',
                 ],
             ],
             71 => [
                 'process_fields' => [
                     'engineer_review_comments' => 'Engineering Department Review Comments',
+                ],
+            ],
+            73 => [
+                'process_fields' => [
+                    'user_dept_second_selected_department' => 'User Department',
+                    'user_dept_second_review_comments' => 'User Department Review Comments',
                 ],
             ],
             75 => [
