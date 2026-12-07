@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\ChecklistRecord;
 use App\Models\Department;
 use App\Models\ProcessRecord;
@@ -104,7 +105,7 @@ class PreventiveMaintenanceReportService
                 ])
                 ->toArray();
 
-            $pdf = Pdf::loadView('Reports.User.PreventiveMaintenanceReport', [
+            $data = [
                 'header' => [
                     'company_name' => 'Shilpa Medicare Limited',
                     'report_title' => $record->process?->name,
@@ -116,12 +117,29 @@ class PreventiveMaintenanceReportService
                     'generated_by' => auth()->user()?->name ?? 'System',
                     'generated_at' => now()->format('d-m-Y H:i:s'),
                 ],
-            ]);
+            ];
 
-            $pdf->setPaper('a4', 'portrait');
-            $pdf->setOption('defaultFont', 'DejaVu Sans');
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
+                'Reports.User.PreventiveMaintenanceReport',
+                $data,
+                'preventive-maintenance-' . preg_replace('/[^A-Za-z0-9._-]/', '-', (string) $recordNumber) . '.pdf',
+                [
+                    'recordNumber' => $recordNumber ?? $record->id,
+                    'reportTitle' => $record->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'portrait',
+                    'master' => false,
+                ],
+                static function () use ($data, $record, $recordNumber) {
+                    $pdf = Pdf::loadView('Reports.User.PreventiveMaintenanceReport', $data);
 
-            return $pdf->stream('preventive-maintenance-' . preg_replace('/[^A-Za-z0-9._-]/', '-', (string) $recordNumber) . '.pdf');
+                    $pdf->setPaper('a4', 'portrait');
+                    $pdf->setOption('defaultFont', 'DejaVu Sans');
+
+                    return $pdf->stream('preventive-maintenance-' . preg_replace('/[^A-Za-z0-9._-]/', '-', (string) $recordNumber) . '.pdf');
+                }
+            );
         } catch (Throwable $e) {
             report($e);
 

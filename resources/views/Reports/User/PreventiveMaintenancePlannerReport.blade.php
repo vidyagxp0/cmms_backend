@@ -36,9 +36,9 @@
 
         /* ---------- header (first page only) ---------- */
         .company-box {
-            border: 1px solid #d3dfec;
+            /* border: 1px solid #d3dfec; */
             border-bottom: 0;
-            background: #f4f8fc;
+            /* background: #f4f8fc; */
             text-align: center;
             padding: 13px 10px;
         }
@@ -412,7 +412,7 @@
     <div class="page-wrap">
         {{-- header: first page only --}}
         <div class="company-box">
-            <div class="company-name">{{ $header['company_name'] ?? 'Shilpa Medicare Pvt Ltd' }}</div>
+            <div class="company-name"></div>
         </div>
         <div class="report-banner">{{ $header['report_title'] ?? 'Preventive Maintenance Planner' }}</div>
         <table class="meta-table">

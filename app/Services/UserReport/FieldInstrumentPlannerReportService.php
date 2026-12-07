@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\ProcessRecord;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -197,10 +198,25 @@ class FieldInstrumentPlannerReportService
             ];
 
             /* generate PDF */
-            $pdf = Pdf::loadView('Reports.User.FieldInstrumentPlannerReport', $data);
-            $pdf->setPaper('a4', 'portrait');
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
+                'Reports.User.FieldInstrumentPlannerReport',
+                $data,
+                'process-record-' . $record->id . '.pdf',
+                [
+                    'recordNumber' => $recordNumber ?? $record->id,
+                    'reportTitle' => $record->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'portrait',
+                    'master' => false,
+                ],
+                static function () use ($data, $record) {
+                    $pdf = Pdf::loadView('Reports.User.FieldInstrumentPlannerReport', $data);
+                    $pdf->setPaper('a4', 'portrait');
 
-            return $pdf->stream('process-record-' . $record->id . '.pdf');
+                    return $pdf->stream('process-record-' . $record->id . '.pdf');
+                }
+            );
         } catch (\Exception $e) {
             return ResponseHelper::error($e->getMessage(), 500);
         }

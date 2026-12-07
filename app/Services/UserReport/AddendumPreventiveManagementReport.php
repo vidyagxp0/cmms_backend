@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\ProcessRecord;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -99,12 +100,28 @@ class AddendumPreventiveManagementReport
                 ],
             ];
 
-            $pdf = Pdf::loadView('Reports.User.AddendumPreventiveManagementReport', $data);
-            $pdf->setPaper('a4', 'landscape');
-            $pdf->setOption('defaultFont', 'DejaVu Sans');
-
             $fileName = preg_replace('/[^A-Za-z0-9._-]/', '-', (string) $recordNumber);
-            return $pdf->stream('preventive-maintenance-' . $fileName . '.pdf');
+
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
+                'Reports.User.AddendumPreventiveManagementReport',
+                $data,
+                'preventive-maintenance-' . $fileName . '.pdf',
+                [
+                    'recordNumber' => $recordNumber ?? $record->id,
+                    'reportTitle' => $record->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'landscape',
+                    'master' => false,
+                ],
+                static function () use ($data, $record, $fileName) {
+                    $pdf = Pdf::loadView('Reports.User.AddendumPreventiveManagementReport', $data);
+                    $pdf->setPaper('a4', 'landscape');
+                    $pdf->setOption('defaultFont', 'DejaVu Sans');
+
+                    return $pdf->stream('preventive-maintenance-' . $fileName . '.pdf');
+                }
+            );
         } catch (Throwable $e) {
             report($e);
             return ResponseHelper::error('Failed to generate preventive maintenance report.', 500);

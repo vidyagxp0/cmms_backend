@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 
 use App\Models\InstrumentMaster;
 
@@ -244,12 +245,26 @@ class AddendumCalibrationManagementReport
 
             /* generate PDF */
 
-            $pdf = Pdf::loadView('Reports.User.AddendumCalibrationManagementReport', $data);
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
+                'Reports.User.AddendumCalibrationManagementReport',
+                $data,
+                'calibration-management-' . $record->id . '.pdf',
+                [
+                    'recordNumber' => $recordNumber ?? $record->id,
+                    'reportTitle' => $record->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'portrait',
+                    'master' => false,
+                ],
+                static function () use ($data, $record) {
+                    $pdf = Pdf::loadView('Reports.User.AddendumCalibrationManagementReport', $data);
 
-            $pdf->setPaper('a4', 'portrait');
+                    $pdf->setPaper('a4', 'portrait');
 
-            return $pdf->stream('calibration-management-' . $record->id . '.pdf');
-
+                    return $pdf->stream('calibration-management-' . $record->id . '.pdf');
+                }
+            );
         } catch (\Exception $e) {
 
             return ResponseHelper::error($e->getMessage(), 500);

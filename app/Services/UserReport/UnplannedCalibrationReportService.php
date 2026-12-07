@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -312,15 +313,30 @@ class UnplannedCalibrationReportService
                 ],
             ];
 
-            $pdf = Pdf::loadView(
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
                 'Reports.User.UnplannedCalibrationReport',
-                $data
-            );
+                $data,
+                'calibration-planner-' . $record->id . '.pdf',
+                [
+                    'recordNumber' => $recordNumber ?? $record->id,
+                    'reportTitle' => $record->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'landscape',
+                    'master' => false,
+                ],
+                static function () use ($data, $record) {
+                    $pdf = Pdf::loadView(
+                        'Reports.User.UnplannedCalibrationReport',
+                        $data
+                    );
 
-            $pdf->setPaper('a4', 'landscape');
+                    $pdf->setPaper('a4', 'landscape');
 
-            return $pdf->stream(
-                'calibration-planner-' . $record->id . '.pdf'
+                    return $pdf->stream(
+                        'calibration-planner-' . $record->id . '.pdf'
+                    );
+                }
             );
         } catch (\Throwable $e) {
             report($e);

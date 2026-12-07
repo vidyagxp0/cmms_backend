@@ -203,7 +203,7 @@ class StageValidationService
                     'engineer_review_comments' => 'Engineering Department Review Comments',
                 ],
             ],
-            53 => [
+            55 => [
                 'process_fields' => [
                     'qa_approval_remark' => 'QA Approval Remark',
                 ],
@@ -240,7 +240,12 @@ class StageValidationService
             ],
             61 => [
                 'process_fields' => [
-                    'qa_review_comments' => 'QA Approver Comments',
+                    'user_dept_review_comments' => 'User Department Comments',
+                ],
+            ],
+            63 => [
+                'process_fields' => [
+                    'qa_review_comments' => 'QA Approval Remark',
                 ],
             ],
         ],
@@ -286,8 +291,8 @@ class StageValidationService
         11 => [
             77 => [
                 'process_fields' => [
-                    'year' => 'Year',
-                    'block' => 'Block',
+                    // 'year' => 'Year',
+                    // 'block' => 'Block',
                     // 'instrumentType' => 'Instrument Type',
                     'comment' => 'Comment',
                 ],
@@ -631,9 +636,14 @@ class StageValidationService
         $serial = 0;
 
         foreach ($config['questions'] ?? [] as $configQuestion) {
-            $serial++;
+            $questionId = $configQuestion['id'] ?? null;
 
-            $questionId   = $configQuestion['id'] ?? null;
+            /* Validate only questions available in checklist record */
+            if (!isset($recordQuestions[$questionId])) {
+                continue;
+            }
+
+            $serial++;
             $questionText = $configQuestion['values'][1]
                 ?? (is_array($configQuestion['values'] ?? null) ? (reset($configQuestion['values']) ?: '') : '');
 

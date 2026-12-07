@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\Department;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
@@ -133,7 +134,7 @@ class AddendumFieldInstrumentReportService
                 ])
                 ->toArray();
 
-            $pdf = Pdf::loadView('Reports.User.AddendumFieldInstrumentPlannerReport', [
+            $data = [
                 'header' => [
                     'company_name' => 'Shilpa Medicare Pvt Ltd',
                     'report_title' => 'Calibration Addendum',
@@ -146,12 +147,29 @@ class AddendumFieldInstrumentReportService
                     'generated_by' => auth()->user()?->name,
                     'generated_at' => now()->format('d-m-Y H:i:s'),
                 ],
-            ]);
+            ];
 
-            $pdf->setPaper('a4', 'landscape');
-            $pdf->setOption('defaultFont', 'DejaVu Sans');
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
+                'Reports.User.AddendumFieldInstrumentPlannerReport',
+                $data,
+                'process-record-' . $record->id . '.pdf',
+                [
+                    'recordNumber' => self::getProcessFieldValue($processFields, 'recordNumber') ?? $record->id,
+                    'reportTitle' => $record->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'landscape',
+                    'master' => false,
+                ],
+                static function () use ($data, $record) {
+                    $pdf = Pdf::loadView('Reports.User.AddendumFieldInstrumentPlannerReport', $data);
 
-            return $pdf->stream('process-record-' . $record->id . '.pdf');
+                    $pdf->setPaper('a4', 'landscape');
+                    $pdf->setOption('defaultFont', 'DejaVu Sans');
+
+                    return $pdf->stream('process-record-' . $record->id . '.pdf');
+                }
+            );
         } catch (\Throwable $e) {
             report($e);
 

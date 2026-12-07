@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -211,18 +212,33 @@ class PreventiveAddendumPlannerReportService
                 ],
             ];
 
-            $pdf = Pdf::loadView(
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
                 'Reports.User.PreventiveAddendumPlannerReport',
-                $data
-            );
+                $data,
+                'preventive-addendum-planner-' . $record->id . '.pdf',
+                [
+                    'recordNumber' => self::value($processFields, 'recordNumber') ?? $record->id,
+                    'reportTitle' => $record->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'landscape',
+                    'master' => false,
+                ],
+                static function () use ($data, $record) {
+                    $pdf = Pdf::loadView(
+                        'Reports.User.PreventiveAddendumPlannerReport',
+                        $data
+                    );
 
-            $pdf->setPaper('a4', 'landscape');
-            $pdf->setOption('defaultFont', 'DejaVu Sans');
-            $pdf->setOption('isHtml5ParserEnabled', true);
-            $pdf->setOption('isRemoteEnabled', true);
+                    $pdf->setPaper('a4', 'landscape');
+                    $pdf->setOption('defaultFont', 'DejaVu Sans');
+                    $pdf->setOption('isHtml5ParserEnabled', true);
+                    $pdf->setOption('isRemoteEnabled', true);
 
-            return $pdf->stream(
-                'preventive-addendum-planner-' . $record->id . '.pdf'
+                    return $pdf->stream(
+                        'preventive-addendum-planner-' . $record->id . '.pdf'
+                    );
+                }
             );
         } catch (\Throwable $e) {
             \Log::error('PREVENTIVE ADDENDUM REPORT ERROR', [

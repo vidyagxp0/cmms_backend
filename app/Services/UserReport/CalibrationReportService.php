@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\Department;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
@@ -115,7 +116,7 @@ class CalibrationReportService
                 ])
                 ->toArray();
 
-            $pdf = Pdf::loadView('Reports.User.CalibrationSingleReport', [
+            $data = [
                 'header' => [
                     'company_name' => 'SHILPA MEDICARE LIMITED',
                     'report_title' => $record->process?->name,
@@ -133,9 +134,26 @@ class CalibrationReportService
                     'generated_by' => auth()->user()?->name ?? '-',
                     'generated_at' => now()->format('d-m-Y H:i:s'),
                 ],
-            ])->setPaper('a4', 'landscape');
+            ];
 
-            return $pdf->stream('calibration-planner-' . $record->id . '.pdf');
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
+                'Reports.User.CalibrationSingleReport',
+                $data,
+                'calibration-planner-' . $record->id . '.pdf',
+                [
+                    'recordNumber' => $processFields['recordNumber']['value'] ?? $record->id,
+                    'reportTitle' => $record->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'landscape',
+                    'master' => false,
+                ],
+                static function () use ($data, $record) {
+                    $pdf = Pdf::loadView('Reports.User.CalibrationSingleReport', $data)->setPaper('a4', 'landscape');
+
+                    return $pdf->stream('calibration-planner-' . $record->id . '.pdf');
+                }
+            );
         } catch (\Throwable $e) {
             report($e);
 

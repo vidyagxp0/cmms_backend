@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -207,11 +208,26 @@ class UnplannedPreventivePlannerReportService
                 ],
             ];
 
-            $pdf = Pdf::loadView('Reports.User.UnplannedPreventivePlannerReport', $data);
-            $pdf->setPaper('a4', 'landscape');
-            $pdf->setOption('defaultFont', 'DejaVu Sans');
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
+                'Reports.User.UnplannedPreventivePlannerReport',
+                $data,
+                'preventive-maintenance-planner-' . $record->id . '.pdf',
+                [
+                    'recordNumber' => $processFields['recordNumber']['value'] ?? $record->id,
+                    'reportTitle' => $processFields['initiationDepartment']['value'] ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'landscape',
+                    'master' => false,
+                ],
+                static function () use ($data, $record) {
+                    $pdf = Pdf::loadView('Reports.User.UnplannedPreventivePlannerReport', $data);
+                    $pdf->setPaper('a4', 'landscape');
+                    $pdf->setOption('defaultFont', 'DejaVu Sans');
 
-            return $pdf->stream('preventive-maintenance-planner-' . $record->id . '.pdf');
+                    return $pdf->stream('preventive-maintenance-planner-' . $record->id . '.pdf');
+                }
+            );
         } catch (\Throwable $e) {
             return ResponseHelper::error(
                 'Failed to generate preventive maintenance planner report: ' . $e->getMessage(),

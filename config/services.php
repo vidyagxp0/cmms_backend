@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    'pdf' => [
+        'url' => env('PDF_API_URL'),
+        'timeout' => env('PDF_API_TIMEOUT', 10000000),
+        'company' => env('PDF_REPORT_COMPANY', 'shilpa'),
+        'enabled' => env('PDF_API_ENABLED', true),
+        'master_enabled' => env('PDF_API_MASTER_ENABLED', true),
+        'fallback' => env('PDF_API_FALLBACK', true),
+    ],
 ];

@@ -3,6 +3,7 @@
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\PdfHelper;
 use App\Models\InstrumentMaster;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -137,40 +138,51 @@ class InstrumentReportService
                 ],
             ];
 
-            $pdf = Pdf::loadView('Reports.User.InstrumentMasterReport', $data);
-            $pdf->setPaper('a4', 'landscape');
-            
-            $pdf->render();
+            /* Generate report using the common PDF helper */
+            return PdfHelper::generate(
+                'Reports.User.InstrumentMasterReport',
+                $data,
+                'instrument-master-' . $instrument->id . '.pdf',
+                [
+                    'recordNumber' => $instrument->instrument_id_no ?? $instrument->equipment_id_no ?? $instrument->id,
+                    'reportTitle' => $instrument->department?->name ?? '',
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'landscape',
+                    'master' => true,
+                ],
+                static function () use ($data, $instrument) {
+                    $pdf = Pdf::loadView('Reports.User.InstrumentMasterReport', $data);
+                    $pdf->setPaper('a4', 'landscape');
 
-            $dompdf   = $pdf->getDomPDF();
-            $canvas   = $dompdf->getCanvas();
-            $font     = $dompdf->getFontMetrics()->get_font('DejaVu Sans', 'normal');
-            $fontBold = $dompdf->getFontMetrics()->get_font('DejaVu Sans', 'bold');
-            $w = $canvas->get_width();
-            $h = $canvas->get_height();
+                    $pdf->render();
 
-            $printedBy   = auth()->user()?->name ?? 'System';
-            $printedOn   = now()->format('d-m-Y H:i:s');
-            $processName = $instrument->process?->name ?? '-';
+                    $dompdf   = $pdf->getDomPDF();
+                    $canvas   = $dompdf->getCanvas();
+                    $font     = $dompdf->getFontMetrics()->get_font('DejaVu Sans', 'normal');
+                    $fontBold = $dompdf->getFontMetrics()->get_font('DejaVu Sans', 'bold');
+                    $w = $canvas->get_width();
+                    $h = $canvas->get_height();
 
-            $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($font, $fontBold, $w, $h, $printedBy, $printedOn, $processName) {
-                $canvas->line(16, $h - 40, $w - 16, $h - 40, [0.83, 0.87, 0.92], 0.8);
+                    $printedBy   = auth()->user()?->name ?? 'System';
+                    $printedOn   = now()->format('d-m-Y H:i:s');
+                    $processName = $instrument->process?->name ?? '-';
 
-                /* process details */
-                $canvas->text(16, $h - 32, $processName, $fontBold, 7.5, [0.12, 0.25, 0.4]);
-                $canvas->text(16, $h - 22, 'Shilpa Medicare Pvt Ltd | Instrument Master | Controlled Document', $font, 7, [0.36, 0.42, 0.49]);
+                    $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($font, $fontBold, $w, $h, $printedBy, $printedOn, $processName) {
+                        $canvas->line(16, $h - 40, $w - 16, $h - 40, [0.83, 0.87, 0.92], 0.8);
 
-                /* printing details */
-                $canvas->text($w - 190, $h - 32, 'Printed By: ' . $printedBy, $font, 7, [0.36, 0.42, 0.49]);
-                $canvas->text($w - 190, $h - 22, 'Printed On: ' . $printedOn, $font, 7, [0.36, 0.42, 0.49]);
-                $canvas->text($w - 190, $h - 12, "Page $pageNumber of $pageCount", $font, 7, [0.36, 0.42, 0.49]);
-            });
+                        /* process details */
+                        $canvas->text(16, $h - 32, $processName, $fontBold, 7.5, [0.12, 0.25, 0.4]);
+                        $canvas->text(16, $h - 22, 'Shilpa Medicare Pvt Ltd | Instrument Master | Controlled Document', $font, 7, [0.36, 0.42, 0.49]);
 
-            return $pdf->stream('instrument-master-' . $instrument->id . '.pdf');
+                        /* printing details */
+                        $canvas->text($w - 190, $h - 32, 'Printed By: ' . $printedBy, $font, 7, [0.36, 0.42, 0.49]);
+                        $canvas->text($w - 190, $h - 22, 'Printed On: ' . $printedOn, $font, 7, [0.36, 0.42, 0.49]);
+                        $canvas->text($w - 190, $h - 12, "Page $pageNumber of $pageCount", $font, 7, [0.36, 0.42, 0.49]);
+                    });
 
-            $pdf->setOption('defaultFont', 'DejaVu Sans');
-
-            return $pdf->stream('instrument-master-' . $instrument->id . '.pdf');
+                    return $pdf->stream('instrument-master-' . $instrument->id . '.pdf');
+                }
+            );
         } catch (\Throwable $e) {
             \Log::error('INSTRUMENT REPORT ERROR', [
                 'message' => $e->getMessage(),
