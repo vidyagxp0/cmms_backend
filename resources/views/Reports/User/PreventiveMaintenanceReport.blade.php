@@ -1,307 +1,211 @@
 <!DOCTYPE html>
 <html>
-
 <head>
     <meta charset="UTF-8">
     <title>{{ $header['report_title'] ?? 'Preventive Maintenance Report' }}</title>
     <style>
         {!! file_get_contents(resource_path('views/Reports/CSS/Report.css')) !!}
+        /* Page configuration */
         @page {
             size: A4 portrait;
-            margin: 10mm 0 15mm 0;
+            margin: 85px 40px 65px 40px;
         }
-
-        html,
-        body {
+        * {
+            box-sizing: border-box;
+        }
+        html, body {
             width: 100% !important;
             margin: 0 !important;
             padding: 0 !important;
-            background: #fff !important;
+            background: #ffffff !important;
             color: #2a3a4d !important;
             font-family: DejaVu Sans, sans-serif !important;
             font-size: 8px !important;
             line-height: 1.3 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
-
+        /* Report layout */
         .page-wrap {
-            padding: 0 5.5mm;
+            width: 100%;
+            margin: 0 !important;
+            padding: 0 !important;
         }
-
-        .company-box {
-            border: 1px solid #d3dfec;
-            border-bottom: 0;
-            background: #f4f8fc;
-            text-align: center;
-            padding: 13px 10px;
-        }
-
-        .company-name {
-            color: #1f3f66;
-            font-size: 14px;
-            font-weight: bold;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-
         .report-banner {
-            background: #254870;
-            color: #fff;
+            width: 100%;
+            background: #ffffff;
+            color: #15375b;
+            border: 1px solid #d5deea;
             text-align: center;
-            font-size: 11px;
-            font-weight: bold;
-            letter-spacing: .6px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: .4px;
             text-transform: uppercase;
-            padding: 11px 10px;
-            margin-bottom: 11px;
+            padding: 10px 8px;
+            margin: 0 0 12px;
+            page-break-after: avoid;
+            break-after: avoid;
         }
-
-        .data-table,
-        .grid-table,
-        .footer-table {
+        /* Common tables */
+        .data-table, .grid-table, .esign-table {
             width: 100%;
             border-collapse: collapse;
             table-layout: fixed;
         }
-
-        .section {
-            margin: 0 0 10px;
+        /* Section headings */
+        .section, .grid-section {
+            margin: 0 0 12px;
+            padding: 0;
+            page-break-inside: auto;
+            break-inside: auto;
         }
-
-        .section-heading,
-        .grid-title {
-            background: #eaf1f9;
-            color: #1f3f66;
-            border: 1px solid #d3e1f0;
-            border-left: 4px solid #3b78b3;
-            border-radius: 4px;
-            font-size: 9px;
-            font-weight: bold;
-            letter-spacing: .7px;
+        .section-heading, .grid-title, .section-title {
+            background: #eaf1f8;
+            color: #1e4268;
+            border: 1px solid #d4e0ed;
+            border-left: 4px solid #3674a5;
+            border-radius: 5px;
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: .4px;
             text-transform: uppercase;
-            margin: 0 0 7px;
-            padding: 8px;
+            margin: 12px 0 10px;
+            padding: 8px 10px;
             page-break-after: avoid;
+            break-after: avoid;
         }
-
+        /* Field tables */
         .data-table {
             margin: 0 0 6px;
         }
-
-        .data-table td,
-        .grid-table th,
-        .grid-table td {
+        .data-table td, .grid-table th, .grid-table td {
             border: 1px solid #d3dfec;
             padding: 6px 5px;
             vertical-align: middle;
             overflow-wrap: break-word;
             word-wrap: break-word;
         }
-
         .data-table td {
             font-size: 7.5px;
         }
-
         .field-name {
             width: 24%;
             background: #f4f8fc;
             color: #1f3f66;
             font-weight: bold;
         }
-
         .field-value {
             width: 26%;
-            background: #fff;
+            background: #ffffff;
+            color: #2a3a4d;
         }
-
-        .grid-section {
-            margin: 0 0 11px;
-        }
-
+        /* Checklist table */
         .grid-table th {
             background: #254870;
-            color: #fff;
+            color: #ffffff;
             font-size: 7px;
             font-weight: bold;
             text-align: center;
         }
-
         .grid-table td {
-            background: #fff;
+            background: #ffffff;
             color: #2a3a4d;
             font-size: 6.8px;
             text-align: center;
         }
-
         .grid-table tbody tr:nth-child(even) td {
             background: #f4f8fc;
         }
-
-        /* checklist: long texts read better left aligned */
         .checklist-table td {
             text-align: left;
             vertical-align: top;
             line-height: 1.45;
         }
-
         .checklist-table td.sr-cell {
             text-align: center;
         }
-
-        .grid-table tr,
-        .data-table tr {
-            page-break-inside: avoid;
-        }
-
-        thead {
-            display: table-header-group;
-        }
-
+        /* Attachments */
         .attachment-item {
             margin: 0 0 2px;
         }
-
         .attachment-link {
             color: #246da8;
             text-decoration: underline;
-            overflow-wrap: break-word;
+            overflow-wrap: anywhere;
         }
-
-        footer {
-            position: fixed;
-            left: 5.5mm;
-            right: 5.5mm;
-            bottom: -11mm;
-            height: 10mm;
-        }
-
-        .footer-wrapper {
-            border-top: 1px solid #d3dfec;
-            padding-top: 4px;
-        }
-
-        .footer-table td {
-            border: 0;
-            padding: 0;
-            vertical-align: top;
-            font-size: 7px;
-            color: #5b6b7e;
-        }
-
-        .footer-left {
-            text-align: left;
-        }
-
-        .footer-right {
-            text-align: right;
-        }
-
-        .footer-company {
-            color: #1f3f66;
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-
-        .footer-meta {
-            font-size: 6.5px;
-            color: #5b6b7e;
-        }
-
+        /* Electronic signature history */
         .esign-section {
-            padding: 20px 24px 0 24px;
-        }
-
-        .section-title {
-            background: #eaf1f8;
-            color: #1e4268;
-            border-left: 4px solid #3674a5;
-            border-top: 1px solid #d4e0ed;
-            border-right: 1px solid #d4e0ed;
-            border-bottom: 1px solid #d4e0ed;
-            text-transform: uppercase;
-            padding: 8px 10px;
-            margin-top: 12px;
-            margin-bottom: 10px;
-            border-radius: 5px;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.4px;
-        }
-
-        .esign-table {
             width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-            margin-top: 8px;
-            margin-bottom: 12px;
+            margin: 12px 0 0;
+            padding: 0 !important;
+            page-break-inside: auto;
+            break-inside: auto;
         }
-
-        .esign-table th,
-        .esign-table td {
+        .esign-table {
+            margin: 8px 0 12px;
+        }
+        .esign-table th, .esign-table td {
             border: 1px solid #d3dce7;
-            padding: 8px 9px;
+            padding: 8px 6px;
             text-align: left;
             vertical-align: middle;
             word-wrap: break-word;
             overflow-wrap: break-word;
+            font-size: 8px;
         }
-
         .esign-table th {
             background: #24476b;
-            color: #fff;
-            font-size: 8px;
+            color: #ffffff;
             font-weight: bold;
         }
-
         .esign-table td {
-            background: #fff;
+            background: #ffffff;
             color: #263449;
-            font-size: 8px;
         }
-
         .esign-table tbody tr:nth-child(even) td {
             background: #f5f8fc;
         }
-
         .esign-status {
             color: #23734d;
             font-weight: bold;
         }
-
         .empty-message {
-            color: #5b6b7e;
-            background: #f4f8fc;
-            text-align: center;
+            color: #5b6b7e !important;
+            background: #f4f8fc !important;
+            text-align: center !important;
+        }
+        /* PDF pagination */
+        table {
+            page-break-inside: auto;
+            break-inside: auto;
+        }
+        thead {
+            display: table-header-group;
+        }
+        tbody {
+            display: table-row-group;
+        }
+        tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        th, td {
+            overflow-wrap: break-word;
+        }
+        .company-box, footer {
+            display: none !important;
         }
     </style>
 </head>
-
 <body>
-    <footer>
-        <div class="footer-wrapper">
-            <table class="footer-table">
-                <tr>
-                    <td class="footer-left">
-                        <div class="footer-company">{{ $header['company_name'] ?? 'Shilpa Medicare Limited' }}</div>
-                        <div class="footer-meta">{{ $header['report_title'] ?? 'Preventive Maintenance Report' }} |
-                            Controlled Document</div>
-                    </td>
-                    <td class="footer-right">
-                        <div>Generated By: <strong>{{ $footer['generated_by'] ?? 'System' }}</strong></div>
-                        <div class="footer-meta">Generated On: {{ $footer['generated_at'] ?? '-' }}</div>
-                    </td>
-                </tr>
-            </table>
-        </div>
-    </footer>
-
     <div class="page-wrap">
-        <div class="company-box">
-            <div class="company-name">{{ $header['company_name'] ?? 'Shilpa Medicare Limited' }}</div>
+        {{-- Report title --}}
+        <div class="report-banner">
+            {{ $header['report_title'] ?? 'Preventive Maintenance Report' }}
         </div>
-        <div class="report-banner">{{ $header['report_title'] ?? 'Preventive Maintenance Report' }}</div>
-
+        {{-- Report sections --}}
         @foreach($sections ?? [] as $section)
-            {{-- checklist: Sr. No. + one column per checklist column --}}
+            {{-- Checklist section --}}
             @if(($section['type'] ?? 'fields') === 'checklist')
                 <div class="grid-section">
                     <div class="section-heading">{{ $section['title'] }}</div>
@@ -309,10 +213,12 @@
                         <thead>
                             <tr>
                                 @if($section['show_sr'])
-                                    <th style="width:{{ $section['sr_width'] }}%">Sr. No.</th>
+                                    <th style="width: {{ $section['sr_width'] }}%">Sr. No.</th>
                                 @endif
                                 @foreach($section['columns'] as $column)
-                                    <th style="width:{{ $column['width'] }}%">{{ $column['label'] }}</th>
+                                    <th style="width: {{ $column['width'] }}%">
+                                        {{ $column['label'] }}
+                                    </th>
                                 @endforeach
                             </tr>
                         </thead>
@@ -330,8 +236,7 @@
                         </tbody>
                     </table>
                 </div>
-
-            {{-- field tables: label | value | label | value (heading only when the section has a title) --}}
+            {{-- Field section --}}
             @else
                 <div class="section">
                     @if(!empty($section['title']))
@@ -351,9 +256,10 @@
                                             @if($isAttachment)
                                                 @forelse((array) $value as $attachment)
                                                     <div class="attachment-item">
-                                                        {{-- opens the file in a new tab --}}
                                                         @if(!empty($attachment['url']))
-                                                            <a class="attachment-link" href="{{ $attachment['url'] }}" target="_blank" rel="noopener">{{ $attachment['name'] }}</a>
+                                                            <a class="attachment-link" href="{{ $attachment['url'] }}" target="_blank" rel="noopener">
+                                                                {{ $attachment['name'] }}
+                                                            </a>
                                                         @else
                                                             {{ $attachment['name'] }}
                                                         @endif
@@ -366,7 +272,6 @@
                                             @endif
                                         </td>
                                     @endforeach
-
                                     @if(count($fieldPair) === 1)
                                         <td class="field-name"></td>
                                         <td class="field-value"></td>
@@ -378,45 +283,42 @@
                 </div>
             @endif
         @endforeach
-    </div>
-
-    <div class="esign-section">
-        <div class="section-title">Electronic Signature History</div>
-
-        <table class="esign-table">
-            <thead>
-                <tr>
-                    <th style="width: 5%;">Sr. No.</th>
-                    <th style="width: 17%;">Signed By</th>
-                    <th style="width: 18%;">Activity</th>
-                    <th style="width: 15%;">From Stage</th>
-                    <th style="width: 15%;">To Stage</th>
-                    <th style="width: 18%;">Comment</th>
-                    <th style="width: 12%;">Date & Time</th>
-                </tr>
-            </thead>
-
-            <tbody>
-                @forelse ($esign_history ?? [] as $index => $esign)
+        {{-- Electronic signature history --}}
+        <div class="esign-section">
+            <div class="section-title">Electronic Signature History</div>
+            <table class="esign-table">
+                <thead>
                     <tr>
-                        <td>{{ $index + 1 }}</td>
-                        <td><span class="esign-status">{{ $esign['user_name'] ?? '-' }}</span></td>
-                        <td>{{ $esign['activity_name'] ?? '-' }}</td>
-                        <td>{{ $esign['from_stage'] ?? '-' }}</td>
-                        <td>{{ $esign['to_stage'] ?? '-' }}</td>
-                        <td>{{ $esign['comment'] ?? '-' }}</td>
-                        <td>{{ $esign['performed_at'] ?? '-' }}</td>
+                        <th style="width: 5%;">Sr. No.</th>
+                        <th style="width: 17%;">Signed By</th>
+                        <th style="width: 18%;">Activity</th>
+                        <th style="width: 15%;">From Stage</th>
+                        <th style="width: 15%;">To Stage</th>
+                        <th style="width: 18%;">Comment</th>
+                        <th style="width: 12%;">Date & Time</th>
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="7" class="empty-message">
-                            No electronic signature history available.
-                        </td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    @forelse($esign_history ?? [] as $index => $esign)
+                        <tr>
+                            <td>{{ $index + 1 }}</td>
+                            <td>
+                                <span class="esign-status">{{ $esign['user_name'] ?? '-' }}</span>
+                            </td>
+                            <td>{{ $esign['activity_name'] ?? '-' }}</td>
+                            <td>{{ $esign['from_stage'] ?? '-' }}</td>
+                            <td>{{ $esign['to_stage'] ?? '-' }}</td>
+                            <td>{{ $esign['comment'] ?? '-' }}</td>
+                            <td>{{ $esign['performed_at'] ?? '-' }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="empty-message">No electronic signature history available.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 </body>
-
 </html>

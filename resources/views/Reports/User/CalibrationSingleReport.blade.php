@@ -6,7 +6,7 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 16px 20px 34px 20px;
+            margin: 85px 40px 65px 40px;
         }
 
         * {
@@ -20,43 +20,29 @@
             color: #263449;
             background: #fff;
             margin: 0;
+            padding: 0;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
 
-        .document-header {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 10px;
-            border: 1px solid #d5deea;
-            border-radius: 5px;
-        }
-
-        .document-header td {
-            border: 1px solid #d5deea;
-            padding: 9px 12px;
-            vertical-align: middle;
-        }
-
-        .company-name {
-            text-align: center;
-            font-size: 15px;
-            font-weight: bold;
-            letter-spacing: 0.6px;
-            color: #15375b;
-            padding: 12px 8px !important;
-            background: #f5f8fc;
-        }
-
+        /* Report title */
         .report-title {
+            width: 100%;
             text-align: center;
-            font-size: 11px;
-            font-weight: bold;
-            letter-spacing: 0.3px;
-            color: #fff;
-            background: #24476b;
-            padding: 10px 8px !important;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: #15375b;
+            background: #fff;
+            padding: 10px 8px;
+            margin-bottom: 12px;
+            border: 1px solid #d5deea;
             text-transform: uppercase;
+            page-break-after: avoid;
+            break-after: avoid;
         }
 
+        /* Document information */
         .document-meta {
             width: 100%;
             border-collapse: collapse;
@@ -76,6 +62,7 @@
             color: #15375b;
         }
 
+        /* Section heading */
         .section-title {
             background: #eaf1f8;
             color: #1e4268;
@@ -91,8 +78,11 @@
             font-size: 11px;
             font-weight: 700;
             letter-spacing: 0.4px;
+            page-break-after: avoid;
+            break-after: avoid;
         }
 
+        /* General and review tables */
         .details-table,
         .review-table {
             width: 100%;
@@ -130,6 +120,8 @@
 
         .review-table {
             margin-bottom: 7px;
+            page-break-inside: avoid;
+            break-inside: avoid;
         }
 
         .attachment-link {
@@ -137,6 +129,7 @@
             text-decoration: underline;
         }
 
+        /* Instrument calibration table */
         .instrument-table {
             width: 100%;
             border-collapse: collapse;
@@ -173,7 +166,7 @@
             background: #f5f8fc;
         }
 
-        /* column widths add up to 100% */
+        /* Instrument column widths */
         .instrument-table .serial { width: 3%; }
         .instrument-table .instrument-name { width: 9%; }
         .instrument-table .instrument-id { width: 8%; }
@@ -192,6 +185,7 @@
         .instrument-table .next-done-date { width: 6%; }
         .instrument-table .remarks { width: 5%; }
 
+        /* Empty record message */
         .empty-message {
             border: 1px solid #d8e0e9;
             padding: 12px;
@@ -200,44 +194,7 @@
             background: #f8fafc;
         }
 
-        .footer {
-            position: fixed;
-            bottom: -22px;
-            left: 0;
-            right: 0;
-            border-top: 1px solid #cbd5e1;
-            padding-top: 6px;
-            font-size: 7.5px;
-            line-height: 1.5;
-            color: #52647a;
-        }
-
-        .footer-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .footer-table td {
-            width: 50%;
-        }
-
-        .footer-table strong {
-            color: #24476b;
-            letter-spacing: 0.3px;
-        }
-
-        .footer-right {
-            text-align: right;
-        }
-
-        .muted {
-            color: #64748b;
-        }
-
-        tr {
-            page-break-inside: avoid;
-        }
-
+        /* Electronic signature history */
         .esign-table {
             width: 100%;
             border-collapse: collapse;
@@ -277,23 +234,41 @@
             color: #23734d;
             font-weight: bold;
         }
+
+        /* PDF pagination */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            page-break-inside: auto;
+        }
+
+        thead {
+            display: table-header-group;
+        }
+
+        tbody {
+            display: table-row-group;
+        }
+
+        tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        th,
+        td {
+            overflow-wrap: break-word;
+        }
     </style>
 </head>
 <body>
 
-<table class="document-header">
-    <tr>
-        <td class="company-name">
-            {{ $header['company_name'] ?? 'SHILPA MEDICARE LIMITED' }}
-        </td>
-    </tr>
-    <tr>
-        <td class="report-title">
-            {{ $header['report_title'] ?? 'CALIBRATION PLANNER' }}
-        </td>
-    </tr>
-</table>
+{{-- Report title --}}
+<div class="report-title">
+    {{ $header['report_title'] ?? 'CALIBRATION PLANNER' }}
+</div>
 
+{{-- Document information --}}
 <table class="document-meta">
     <tr>
         <td>
@@ -307,8 +282,8 @@
     </tr>
 </table>
 
+{{-- General information --}}
 <div class="section-title">General Information</div>
-
 <table class="details-table">
     @forelse (array_chunk($general_fields ?? [], 2) as $row)
         <tr>
@@ -316,7 +291,6 @@
                 <th>{{ $field['label'] }}</th>
                 <td>{{ $field['value'] }}</td>
             @endforeach
-
             @if (count($row) === 1)
                 <th></th>
                 <td></td>
@@ -324,13 +298,15 @@
         </tr>
     @empty
         <tr>
-            <td colspan="4">No general information available.</td>
+            <td colspan="4" class="empty-message">
+                No general information available.
+            </td>
         </tr>
     @endforelse
 </table>
 
+{{-- Calibration information --}}
 <div class="section-title">Calibration Information</div>
-
 <table class="details-table">
     @forelse (array_chunk($calibration_fields ?? [], 2) as $row)
         <tr>
@@ -338,7 +314,6 @@
                 <th>{{ $field['label'] }}</th>
                 <td>{{ $field['value'] }}</td>
             @endforeach
-
             @if (count($row) === 1)
                 <th></th>
                 <td></td>
@@ -346,13 +321,15 @@
         </tr>
     @empty
         <tr>
-            <td colspan="4">No calibration information available.</td>
+            <td colspan="4" class="empty-message">
+                No calibration information available.
+            </td>
         </tr>
     @endforelse
 </table>
 
+{{-- Instrument calibration planner --}}
 <div class="section-title">Instrument Calibration Planner</div>
-
 <table class="instrument-table">
     <thead>
         <tr>
@@ -406,7 +383,7 @@
     </tbody>
 </table>
 
-{{-- Initiator comment, HOD review, User Department review and QA review blocks --}}
+{{-- Review comments and attachments --}}
 @foreach ($review_groups ?? [] as $fields)
     <table class="review-table">
         <tbody>
@@ -415,11 +392,17 @@
                     @foreach ($row as $field)
                         <th>{{ $field['label'] }}</th>
                         <td>
-                            @if (is_array($field['attachments']))
-                                {{-- attachment fields: clickable links that open the file in a new tab --}}
+                            @if (is_array($field['attachments'] ?? null))
                                 @forelse ($field['attachments'] as $attachment)
                                     @if (!empty($attachment['url']))
-                                        <a class="attachment-link" href="{{ $attachment['url'] }}" target="_blank" rel="noopener">{{ $attachment['name'] }}</a>
+                                        <a
+                                            class="attachment-link"
+                                            href="{{ $attachment['url'] }}"
+                                            target="_blank"
+                                            rel="noopener"
+                                        >
+                                            {{ $attachment['name'] }}
+                                        </a>
                                     @else
                                         {{ $attachment['name'] }}
                                     @endif
@@ -428,11 +411,10 @@
                                     -
                                 @endforelse
                             @else
-                                {{ $field['value'] }}
+                                {{ $field['value'] ?? '-' }}
                             @endif
                         </td>
                     @endforeach
-
                     @if (count($row) === 1)
                         <th></th>
                         <td></td>
@@ -443,8 +425,8 @@
     </table>
 @endforeach
 
+{{-- Electronic signature history --}}
 <div class="section-title">Electronic Signature History</div>
-
 <table class="esign-table">
     <thead>
         <tr>
@@ -457,12 +439,15 @@
             <th style="width: 12%;">Date & Time</th>
         </tr>
     </thead>
-
     <tbody>
         @forelse ($esign_history ?? [] as $index => $esign)
             <tr>
                 <td>{{ $index + 1 }}</td>
-                <td><span class="esign-status">{{ $esign['user_name'] }}</span></td>
+                <td>
+                    <span class="esign-status">
+                        {{ $esign['user_name'] }}
+                    </span>
+                </td>
                 <td>{{ $esign['activity_name'] }}</td>
                 <td>{{ $esign['from_stage'] }}</td>
                 <td>{{ $esign['to_stage'] }}</td>
@@ -478,21 +463,6 @@
         @endforelse
     </tbody>
 </table>
-
-<div class="footer">
-    <table class="footer-table">
-        <tr>
-            <td>
-                <strong>SHILPA MEDICARE LIMITED</strong><br>
-                <span class="muted">Calibration Planner | Controlled Document</span>
-            </td>
-            <td class="footer-right">
-                Generated By: {{ $footer['generated_by'] ?? '-' }}<br>
-                Generated On: {{ $footer['generated_at'] ?? '-' }}
-            </td>
-        </tr>
-    </table>
-</div>
 
 </body>
 </html>
