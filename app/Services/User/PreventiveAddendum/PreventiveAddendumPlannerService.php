@@ -536,13 +536,9 @@ class PreventiveAddendumPlannerService
                         );
                     }
 
-                    /* remove technical fields only before saving */
+                    /* Remove temporary row identifier before saving */
                     $gridDataForSave = array_map(function ($row) {
-                        unset(
-                            $row['_rowId'],
-                            $row['row_id']
-                        );
-
+                        unset($row['_rowId']);
                         return $row;
                     }, $gridData);
 
@@ -552,12 +548,9 @@ class PreventiveAddendumPlannerService
                         ]);
                     }
                 } elseif (!empty($gridData)) {
+                    /* Remove temporary row identifier before saving */
                     $gridDataForSave = array_map(function ($row) {
-                        unset(
-                            $row['_rowId'],
-                            $row['row_id']
-                        );
-
+                        unset($row['_rowId']);
                         return $row;
                     }, $gridData);
 
