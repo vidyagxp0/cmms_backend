@@ -81,6 +81,11 @@ class UnplannedPreventivePlannerService
                 'row_id' => $request->row_id,
                 'child_type' => $request->childType,
                 'process_data' => $processData,
+                'equipment_id' => $request->equipment_id,
+                'frequency' => $request->frequency,
+                'parent_id' => $request->parent_id,
+                'is_child' => $request->is_child,
+                'planned_month' => $request->eligible_months,
             ]);
 
 
@@ -97,7 +102,6 @@ class UnplannedPreventivePlannerService
                 $gridData = array_map(function ($row) {
                     unset(
                         $row['_rowId'],
-                        $row['row_id'],
                         $row['headerWeekDates']
                     );
 
@@ -378,7 +382,6 @@ class UnplannedPreventivePlannerService
                 $gridData = array_map(function ($row) {
                     unset(
                         $row['_rowId'],
-                        $row['row_id'],
                         $row['headerWeekDates']
                     );
 
@@ -826,7 +829,6 @@ class UnplannedPreventivePlannerService
             [
                 'id',
                 '_rowId',
-                'row_id',
                 'grid_record_id',
                 'process_record_id',
                 'created_at',

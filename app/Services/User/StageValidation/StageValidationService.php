@@ -279,7 +279,7 @@ class StageValidationService
             ],
             71 => [
                 'process_fields' => [
-                    'engineer_review_comments' => 'Engineering Department Review Comments',
+                    'engineer_review_comments' => 'Engineering HOD/Designee Review Comments',
                 ],
             ],
             73 => [
@@ -290,11 +290,11 @@ class StageValidationService
             ],
             75 => [
                 'process_fields' => [
-                    'qa_approval_remark' => 'QA Approval Remark',
+                    'qa_approval_comments' => 'QA Approval Remark',
                 ],
                 'conditional_fields' => [
                     [
-                        'when_key'   => 'qa_approval_remark',
+                        'when_key'   => 'qa_approval_comments',
                         'when_value' => 'If Any Other',
                         'required'   => [
                             'qa_approval_comments' => 'QA Approval Comments',
@@ -312,10 +312,11 @@ class StageValidationService
                     // 'block' => 'Block',
                     // 'instrumentType' => 'Instrument Type',
                     'comment' => 'Comment',
+                    'master_department' => 'Department',
                 ],
                 'grid_fields' => [
-                    'equipmentInstrumentName' => 'Instrument Name',
-                    'frequency' => 'Frequency',
+                    // 'equipmentInstrumentName' => 'Instrument Name',
+                    // 'frequency' => 'Frequency',
                 ],
             ],
         ],
