@@ -158,11 +158,17 @@ class StageValidationService
         /* Preventive Planner and Management Validation */
         7 => [
             37 => [
-                'process_fields' => [
-                    'master_department' => 'Department',
-                ],
-                'grid_fields' => [
-                    'equipmentInstrumentName' => 'Instrument Name',
+                57 => [
+                    'process_fields' => [
+                        'master_department' => 'Department',
+                        'year' => 'Year',
+                        'block' => 'Block',
+                        'comment' => 'Comment',
+                    ],
+                    'grid_fields' => [
+                        'equipmentInstrumentName' => 'Instrument Name',
+                    ],
+                    'monthly_schedule_required' => true,
                 ],
             ],
             39 => [
@@ -225,13 +231,12 @@ class StageValidationService
                 'process_fields' => [
                     'year' => 'Year',
                     'block' => 'Block',
-                    // 'instrumentType' => 'Instrument Type',
                     'comment' => 'Comment',
                 ],
                 'grid_fields' => [
                     'equipmentInstrumentName' => 'Instrument Name',
-                    'frequency' => 'Frequency',
                 ],
+                'monthly_schedule_required' => true,
             ],
             59 => [
                 'process_fields' => [
@@ -393,14 +398,12 @@ class StageValidationService
         ProcessRecord $processRecord,
         int $activityId
     ): ?string {
-
-        /* Skip all validations for Cancel and More Info Required */
+        /* Skip validations for Cancel and More Info Required */
         if (in_array($activityId, self::BYPASS_VALIDATION_ACTIVITY_IDS, true)) {
             return null;
         }
 
         $processId = (int) $processRecord->process_id;
-
         $rules = self::RULES[$processId][$activityId] ?? null;
 
         if ($rules === null) {
@@ -442,7 +445,11 @@ class StageValidationService
         }
 
         /* Validate grid fields */
-        if (!empty($rules['grid_fields']) || !empty($rules['week_dates_required'])) {
+        if (
+            !empty($rules['grid_fields']) ||
+            !empty($rules['week_dates_required']) ||
+            !empty($rules['monthly_schedule_required'])
+        ) {
             $gridRecords = GridRecord::where(
                 'process_record_id',
                 $processRecord->id
@@ -464,20 +471,56 @@ class StageValidationService
 
                     $rowNumber++;
 
+                    /* Prepare grid row label */
+                    $instrumentName = self::getGridFieldValue(
+                        $row,
+                        'equipmentInstrumentName'
+                    );
+
+                    $rowLabel = self::hasValue($instrumentName)
+                        ? " ({$instrumentName})"
+                        : '';
+
+                    /* Validate required grid fields */
                     foreach ($rules['grid_fields'] ?? [] as $key => $label) {
                         $value = self::getGridFieldValue($row, $key);
 
                         if (!self::hasValue($value)) {
-                            $instrumentName = self::getGridFieldValue(
+                            return "{$label} is required in grid row {$rowNumber}{$rowLabel}.";
+                        }
+                    }
+
+                    /* Validate at least one monthly planned date and frequency */
+                    if (!empty($rules['monthly_schedule_required'])) {
+                        $months = [
+                            'jan', 'feb', 'mar', 'apr', 'may', 'jun',
+                            'jul', 'aug', 'sep', 'oct', 'nov', 'dec'
+                        ];
+
+                        $hasValidSchedule = false;
+
+                        foreach ($months as $month) {
+                            $plannedDate = self::getGridFieldValue(
                                 $row,
-                                'equipmentInstrumentName'
+                                $month . '_planned'
                             );
 
-                            $rowLabel = self::hasValue($instrumentName)
-                                ? " ({$instrumentName})"
-                                : '';
+                            $frequency = self::getGridFieldValue(
+                                $row,
+                                $month . '_frequency'
+                            );
 
-                            return "{$label} is required in grid row {$rowNumber}{$rowLabel}.";
+                            if (
+                                self::hasValue($plannedDate) &&
+                                self::hasValue($frequency)
+                            ) {
+                                $hasValidSchedule = true;
+                                break;
+                            }
+                        }
+
+                        if (!$hasValidSchedule) {
+                            return "At least one planned date and frequency is required in grid row {$rowNumber}{$rowLabel}.";
                         }
                     }
 
@@ -488,7 +531,7 @@ class StageValidationService
                         );
 
                         if (empty($weekDates)) {
-                            return 'Weekly preventive dates are required in grid row ' . $rowNumber . '.';
+                            return "Weekly preventive dates are required in grid row {$rowNumber}.";
                         }
 
                         $weeklyPreventive = self::getGridFieldValue(
@@ -524,6 +567,11 @@ class StageValidationService
                         }
                     }
                 }
+            }
+
+            /* Ensure at least one grid row exists */
+            if ($rowNumber === 0) {
+                return 'Please add at least one grid row before proceeding.';
             }
         }
 
