@@ -1146,6 +1146,19 @@ class UnplannedPreventiveMaintenanceService
                 return ResponseHelper::error($validationError, 422);
             }
 
+                      
+            /* validate required checklist fields */
+            $checklistError = StageValidationService::validateChecklistForActivity(
+                $processRecord,
+                (int) $activity->id
+            );
+
+            if ($checklistError !== null) {
+                DB::rollBack();
+
+                return ResponseHelper::error($checklistError, 422);
+            }
+
             /* verify activity user */
             $user = User::find($request->user_id);
 

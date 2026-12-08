@@ -45,9 +45,12 @@ class CalibrationManagementService
                 $request->process_id
             );
 
-            $processData = is_array($request->process_data)
-                ? $request->process_data
-                : [];
+            /* Normalize process data before creation */
+            $processData = self::normalizeCalibrationDateFields(
+                is_array($request->process_data)
+                    ? $request->process_data
+                    : []
+            );
 
             unset($field);
 
@@ -334,9 +337,12 @@ class CalibrationManagementService
             $newValue = [];
             $updateData = [];
 
-            $requestProcessData = is_array($request->process_data)
-                ? $request->process_data
-                : [];
+            /* Normalize incoming process data */
+            $requestProcessData = self::normalizeCalibrationDateFields(
+                is_array($request->process_data)
+                    ? $request->process_data
+                    : []
+            );
 
             $hasShortDescriptionInProcessData =
                 self::processDataHasKey(
@@ -422,15 +428,14 @@ class CalibrationManagementService
 
             /* process data */
             if ($request->has('process_data')) {
-                $oldProcessData = is_array($processRecord->process_data)
-                    ? $processRecord->process_data
-                    : [];
 
-                /*
-                 * Attachment fields are managed by the attachment endpoint.
-                 * Do not clear an existing attachment when another stage sends
-                 * process data with an empty attachment value.
-                 */
+                /* Normalize existing process data before comparison */
+                $oldProcessData = self::normalizeCalibrationDateFields(
+                    is_array($processRecord->process_data)
+                        ? $processRecord->process_data
+                        : []
+                );
+
                 $newProcessData = self::preserveExistingAttachmentValues(
                     $oldProcessData,
                     $requestProcessData
@@ -1568,5 +1573,47 @@ class CalibrationManagementService
                 500
             );
         }
+    }
+
+    /* Normalize calibration date field keys and labels */
+    private static function normalizeCalibrationDateFields(array $data): array
+    {
+        $fieldMap = [
+            'calibrationDoneDate' => [
+                'key' => 'previousCalibrationDate',
+                'label' => 'Calibration Done Date',
+            ],
+            'previousCalibrationDate' => [
+                'key' => 'previousCalibrationDate',
+                'label' => 'Calibration Done Date',
+            ],
+            'calibrationNextDueDate' => [
+                'key' => 'nextCalibrationDate',
+                'label' => 'Calibration Next Due Date',
+            ],
+            'nextCalibrationDate' => [
+                'key' => 'nextCalibrationDate',
+                'label' => 'Calibration Next Due Date',
+            ],
+        ];
+
+        $normalized = [];
+
+        foreach ($data as $field) {
+            if (!is_array($field) || empty($field['key'])) {
+                continue;
+            }
+
+            $key = $field['key'];
+
+            if (isset($fieldMap[$key])) {
+                $field['key'] = $fieldMap[$key]['key'];
+                $field['label'] = $fieldMap[$key]['label'];
+            }
+
+            $normalized[$field['key']] = $field;
+        }
+
+        return array_values($normalized);
     }
 }

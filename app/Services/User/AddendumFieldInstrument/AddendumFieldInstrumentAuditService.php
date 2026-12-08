@@ -12,6 +12,7 @@ use App\Models\ChecklistRecord;
 use App\Models\ProcessRecord;
 use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
+use App\Models\InstrumentMaster;
 
 class AddendumFieldInstrumentAuditService
 {
@@ -337,7 +338,8 @@ class AddendumFieldInstrumentAuditService
         return empty($result) ? null : $result;
     }
 
-    /* grid record audit - one row per created/updated/deleted grid row */
+
+    /* Grid record audit - one row per created/updated/deleted grid row */
     private static function prepareGridAudit($audit, $oldValue, $newValue)
     {
         $oldGrid = self::normalizeGridRows(UserAuditHelper::extractGridRows($oldValue));
@@ -354,25 +356,45 @@ class AddendumFieldInstrumentAuditService
             $oldFields = $oldRow['fields'] ?? [];
             $newFields = $newRow['fields'] ?? [];
 
-            /* row deleted */
+            /* Resolve instrument names for audit display */
+            $oldDisplayFields = self::resolveMasterInstrumentFields($oldFields);
+            $newDisplayFields = self::resolveMasterInstrumentFields($newFields);
+
+            /* Row deleted */
             if ($oldRow !== null && $newRow === null) {
-                $oldDisplay = UserAuditHelper::formatGridFieldsForAudit($oldFields);
+                $oldDisplay = UserAuditHelper::formatGridFieldsForAudit($oldDisplayFields);
+
                 if ($oldDisplay === null) continue;
 
-                $rows[] = UserAuditHelper::makeAuditRow($audit, 'Row ' . $rowNumber, $oldDisplay, null, 'Deleted');
+                $rows[] = UserAuditHelper::makeAuditRow(
+                    $audit,
+                    'Row ' . $rowNumber,
+                    $oldDisplay,
+                    null,
+                    'Deleted'
+                );
+
                 continue;
             }
 
-            /* row added */
+            /* Row added */
             if ($oldRow === null && $newRow !== null) {
-                $newDisplay = UserAuditHelper::formatGridFieldsForAudit($newFields);
+                $newDisplay = UserAuditHelper::formatGridFieldsForAudit($newDisplayFields);
+
                 if ($newDisplay === null) continue;
 
-                $rows[] = UserAuditHelper::makeAuditRow($audit, 'Row ' . $rowNumber, null, $newDisplay, 'Created');
+                $rows[] = UserAuditHelper::makeAuditRow(
+                    $audit,
+                    'Row ' . $rowNumber,
+                    null,
+                    $newDisplay,
+                    'Created'
+                );
+
                 continue;
             }
 
-            /* existing row - collect changed fields only */
+            /* Collect changed fields only */
             $changedOldFields = [];
             $changedNewFields = [];
 
@@ -382,13 +404,34 @@ class AddendumFieldInstrumentAuditService
                 $oldFieldValue = $oldField['value'] ?? null;
                 $newFieldValue = $newField['value'] ?? null;
 
-                if (UserAuditHelper::isAuditEmptyValue($oldFieldValue) && UserAuditHelper::isAuditEmptyValue($newFieldValue)) continue;
+                if (
+                    UserAuditHelper::isAuditEmptyValue($oldFieldValue) &&
+                    UserAuditHelper::isAuditEmptyValue($newFieldValue)
+                ) continue;
+
                 if (UserAuditHelper::auditValuesAreSame($oldFieldValue, $newFieldValue)) continue;
 
-                $label = $newField['label'] ?? $oldField['label'] ?? UserAuditHelper::formatAuditFieldLabel($fieldKey);
+                $label = $newField['label']
+                    ?? $oldField['label']
+                    ?? UserAuditHelper::formatAuditFieldLabel($fieldKey);
 
-                if (!UserAuditHelper::isAuditEmptyValue($oldFieldValue)) $changedOldFields[] = ['label' => $label, 'value' => $oldFieldValue];
-                if (!UserAuditHelper::isAuditEmptyValue($newFieldValue)) $changedNewFields[] = ['label' => $label, 'value' => $newFieldValue];
+                /* Use resolved values only for display */
+                $oldDisplayValue = $oldDisplayFields[$fieldKey]['value'] ?? $oldFieldValue;
+                $newDisplayValue = $newDisplayFields[$fieldKey]['value'] ?? $newFieldValue;
+
+                if (!UserAuditHelper::isAuditEmptyValue($oldFieldValue)) {
+                    $changedOldFields[] = [
+                        'label' => $label,
+                        'value' => $oldDisplayValue,
+                    ];
+                }
+
+                if (!UserAuditHelper::isAuditEmptyValue($newFieldValue)) {
+                    $changedNewFields[] = [
+                        'label' => $label,
+                        'value' => $newDisplayValue,
+                    ];
+                }
             }
 
             if (empty($changedOldFields) && empty($changedNewFields)) continue;
@@ -403,6 +446,67 @@ class AddendumFieldInstrumentAuditService
         }
 
         return $rows;
+    }
+
+
+    /* Resolve master instrument ID for audit display */
+    private static function resolveMasterInstrumentFields(array $fields): array
+    {
+        $isMasterInstrumentGrid = false;
+
+        foreach ($fields as $field) {
+            $label = strtolower(trim((string) ($field['label'] ?? '')));
+            $value = $field['value'] ?? null;
+
+            if ($label !== 'grid label' || !is_string($value)) {
+                continue;
+            }
+
+            $gridName = strtolower(preg_replace('/[^a-zA-Z]/', '', $value));
+
+            if ($gridName === 'masterinstrumentsdetails') {
+                $isMasterInstrumentGrid = true;
+                break;
+            }
+        }
+
+        if (!$isMasterInstrumentGrid || !isset($fields['name'])) {
+            return $fields;
+        }
+
+        $instrumentId = $fields['name']['value'] ?? null;
+
+        if (
+            (!is_string($instrumentId) && !is_int($instrumentId)) ||
+            !ctype_digit((string) $instrumentId)
+        ) {
+            return $fields;
+        }
+
+        /* Fetch instrument master details */
+        $instrument = InstrumentMaster::find($instrumentId);
+
+        if (!$instrument) {
+            return $fields;
+        }
+
+        $instrumentName = $instrument->instrument_name
+            ?? $instrument->name
+            ?? null;
+
+        $instrumentCode = $fields['IdNo']['value']
+            ?? $instrument->id_no
+            ?? null;
+
+        if (empty($instrumentName)) {
+            return $fields;
+        }
+
+        $fields['name']['value'] = !empty($instrumentCode)
+            ? "{$instrumentName} ({$instrumentCode})"
+            : $instrumentName;
+
+        return $fields;
     }
 
     /* checklist record audit - one row per changed field */

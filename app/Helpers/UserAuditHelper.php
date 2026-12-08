@@ -15,6 +15,7 @@ class UserAuditHelper
     /* process_data keys whose stored value is a department primary id (shown as department name in audits) */
     private const DEPARTMENT_ID_KEYS = [
         'user_dept_selected_department',
+        'master_department'
     ];
 
     /* technical grid keys never shown in audits (compared lowercase) */

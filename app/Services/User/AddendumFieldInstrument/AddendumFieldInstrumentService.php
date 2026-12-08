@@ -171,14 +171,6 @@ class AddendumFieldInstrumentService
                     'resolver' => fn($value) =>
                         \App\Models\Process::where('id', $value)->value('name'),
                 ],
-
-                'department_id' => [
-                    'key' => 'department_id',
-                    'label' => 'Department',
-                    'resolver' => fn($value) =>
-                        \App\Models\Department::where('id', $value)->value('name'),
-                ],
-
                 'initiator_id' => [
                     'key' => 'initiator_id',
                     'label' => 'Initiator',
@@ -250,6 +242,29 @@ class AddendumFieldInstrumentService
                     $oldProcessData,
                     $requestProcessData
                 );
+
+                /* Preserve original initiation department */
+                foreach ($oldProcessData as $oldField) {
+                    if (($oldField['key'] ?? null) !== 'initiationDepartment') {
+                        continue;
+                    }
+
+                    $fieldFound = false;
+
+                    foreach ($newProcessData as $index => $newField) {
+                        if (($newField['key'] ?? null) === 'initiationDepartment') {
+                            $newProcessData[$index] = $oldField;
+                            $fieldFound = true;
+                            break;
+                        }
+                    }
+
+                    if (!$fieldFound) {
+                        $newProcessData[] = $oldField;
+                    }
+
+                    break;
+                }
 
                 [$processOldChanges, $processNewChanges] =
                     self::getProcessDataChanges(
