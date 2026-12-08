@@ -38,11 +38,12 @@ class StageValidationService
             ],
             3 => [
                 'process_fields' => [
-                    'hod_review_comments' => 'HOD / Designee Review Comments',
+                    'hod_review_comments' => 'HOD/Designee Review Comments',
                 ],
             ],
             5 => [
                 'process_fields' => [
+                    'user_dept_selected_department' => 'User Department',
                     'user_dept_review_comments' => 'User Dept Review Comments',
                 ],
             ],
@@ -57,6 +58,14 @@ class StageValidationService
             9 => [
                 'process_fields' => [
                     'comments' => 'Comments',
+                ],
+                'named_grid_fields' => [
+                    'masterInstrumentsDetails' => [
+                        'label' => 'Master Instruments Details',
+                        'fields' => [
+                            'name' => 'Instrument Name',
+                        ],
+                    ],
                 ],
             ],
             11 => [
@@ -78,6 +87,7 @@ class StageValidationService
                     'year' => 'Year',
                     'block' => 'Block',
                     'area' => 'Area',
+                    'instrumentType' => 'Instrument Type',
                     'comment' => 'Comments',
                 ],
                 'grid_fields' => [
@@ -92,6 +102,7 @@ class StageValidationService
             ],
             19 => [
                 'process_fields' => [
+                    'user_dept_selected_department' => 'User Department',
                     'user_dept_review_comments' => 'User Dept Review Comments',
                 ],
             ],
@@ -106,6 +117,14 @@ class StageValidationService
             23 => [
                 'process_fields' => [
                     'comments' => 'Comments',
+                ],
+                'named_grid_fields' => [
+                    'masterInstrumentsDetails' => [
+                        'label' => 'Master Instruments Details',
+                        'fields' => [
+                            'name' => 'Instrument Name',
+                        ],
+                    ],
                 ],
             ],
             25 => [
@@ -141,6 +160,14 @@ class StageValidationService
             31 => [
                 'process_fields' => [
                     'comments' => 'Comments',
+                ],
+                'named_grid_fields' => [
+                    'masterInstrumentsDetails' => [
+                        'label' => 'Master Instruments Details',
+                        'fields' => [
+                            'name' => 'Instrument Name',
+                        ],
+                    ],
                 ],
             ],
             33 => [
@@ -457,6 +484,18 @@ class StageValidationService
             }
         }
 
+        /* Validate named grid fields */
+        if (!empty($rules['named_grid_fields'])) {
+            $validationError = self::validateNamedGridFields(
+                $processRecord,
+                $rules['named_grid_fields']
+            );
+
+            if ($validationError !== null) {
+                return $validationError;
+            }
+        }
+
         /* Validate grid fields */
         if (
             !empty($rules['grid_fields']) ||
@@ -602,6 +641,69 @@ class StageValidationService
 
             if (($field['key'] ?? null) === $key) {
                 return $field['value'] ?? null;
+            }
+        }
+
+        return null;
+    }
+
+    /* Validate required fields in named grids */
+    private static function validateNamedGridFields(
+        ProcessRecord $processRecord,
+        array $rules
+    ): ?string {
+        $gridRecords = GridRecord::where(
+            'process_record_id',
+            $processRecord->id
+        )->get();
+
+        foreach ($rules as $gridName => $gridRule) {
+            $gridLabel = $gridRule['label'] ?? $gridName;
+            $rowNumber = 0;
+
+            foreach ($gridRecords as $gridRecord) {
+                $gridData = self::normalize($gridRecord->grid_data);
+
+                foreach ($gridData as $grid) {
+                    if (
+                        !is_array($grid) ||
+                        ($grid['name'] ?? null) !== $gridName
+                    ) {
+                        continue;
+                    }
+
+                    $rows = self::normalize($grid['rows'] ?? []);
+
+                    foreach ($rows as $row) {
+                        $rowNumber++;
+
+                        if (!is_array($row)) {
+                            return "Invalid row {$rowNumber} in {$gridLabel}.";
+                        }
+
+                        /* Validate required fields in each row */
+                        foreach ($gridRule['fields'] ?? [] as $key => $label) {
+                            $value = self::getGridFieldValue($row, $key);
+
+                            /* Unwrap nested field values */
+                            while (is_array($value) && array_key_exists('value', $value)) {
+                                $value = $value['value'];
+                            }
+
+                            if (
+                                !self::hasValue($value) ||
+                                (!is_string($value) && !is_int($value))
+                            ) {
+                                return "{$label} is required in row {$rowNumber} of {$gridLabel}.";
+                            }
+                        }
+                    }
+                }
+            }
+
+            /* Ensure at least one row exists in the required grid */
+            if ($rowNumber === 0) {
+                return "Please add at least one row in {$gridLabel} before proceeding.";
             }
         }
 
