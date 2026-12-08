@@ -148,7 +148,7 @@ class CalibrationPlannerService
             ]);
 
             return ResponseHelper::error(
-                'Failed to create process record.',
+                $e->getMessage(),
                 500
             );
         }
