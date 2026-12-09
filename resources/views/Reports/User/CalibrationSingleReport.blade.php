@@ -335,6 +335,7 @@
         <tr>
             <th class="serial">Sr. No.</th>
             <th class="instrument-name">Instrument Name</th>
+            <th class="instrument-name">Equipment Name</th>
             <th class="instrument-id">Instrument ID No.</th>
             <th class="make">Make</th>
             <th class="model">Sr. No. / Model No.</th>
@@ -357,6 +358,7 @@
             <tr>
                 <td>{{ $index + 1 }}</td>
                 <td>{{ $grid['instrument_name'] }}</td>
+                <td>{{ $grid['equipment_name'] }}</td>
                 <td>{{ $grid['instrument_id'] }}</td>
                 <td>{{ $grid['make'] }}</td>
                 <td>{{ $grid['model'] }}</td>

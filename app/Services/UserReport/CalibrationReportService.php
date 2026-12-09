@@ -22,7 +22,8 @@ class CalibrationReportService
     ];
 
     private const GRID_COLUMNS = [
-        'instrument_name' => ['keys' => ['equipmentInstrumentName', 'instrumentName', 'equipmentName']],
+        'instrument_name' => ['keys' => ['equipmentInstrumentName', 'instrumentName']],
+        'equipment_name'  => ['keys' => ['equipmentName']],
         'instrument_id' => ['keys' => ['equipmentInstrumentId', 'instrumentId', 'instrument_id_no']],
         'make' => ['keys' => ['make']],
         'model' => ['keys' => ['model', 'modelNo']],
@@ -65,7 +66,7 @@ class CalibrationReportService
                 ['label' => 'Record Number', 'value' => $processFields['recordNumber']['value'] ?? null],
                 ['label' => 'Process', 'value' => $record->process?->name],
                 ['label' => 'Initiator', 'value' => $record->initiator?->name],
-                ['label' => 'Initiation Department', 'value' => $record->department?->name],
+                // ['label' => 'Initiation Department', 'value' => $record->department?->name],
                 ['label' => 'Date of Initiation', 'value' => self::formatDate($record->initiation_date)],
                 ['label' => 'Short Description', 'value' => $record->short_description],
             ]);
