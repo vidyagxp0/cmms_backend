@@ -238,7 +238,9 @@
                 @php
                     $tabTitle = $tab['tab_title'] ?? '-';
                 @endphp
-                <div class="section-heading">{{ $tabTitle }}</div>
+                @if(strcasecmp(trim($tabTitle), 'General Information') !== 0)
+                    <div class="section-heading">{{ $tabTitle }}</div>
+                @endif
                 @foreach($tab['sections'] ?? [] as $section)
                     @php
                         $sectionType = $section['type'] ?? 'fields';

@@ -41,10 +41,10 @@ class AddendumFieldInstrumentReportService
 
             $processFields = self::buildProcessFields($record);
 
-            /* initiation date: process data value first, then the record column */
+            /* initiation date: process data value first, then the record column (formatted in prepareReportFields) */
             $initiationDate = self::getProcessFieldValue($processFields, 'dateOfInitiation');
             if (empty($initiationDate) && $record->initiation_date) {
-                $initiationDate = Carbon::parse($record->initiation_date)->format('d-M-Y H:i:s');
+                $initiationDate = $record->initiation_date;
             }
 
             $systemFields = self::prepareReportFields([
@@ -129,7 +129,7 @@ class AddendumFieldInstrumentReportService
                     'user_name' => $item->performedBy?->username ?? '-',
                     'activity_name' => $item->activity?->name ?? '-',
                     'performed_at' => $item->performed_at
-                        ? Carbon::parse($item->performed_at)->format('d-m-Y H:i:s')
+                        ? Carbon::parse($item->performed_at)->format('d/m/Y H:i:s')
                         : '-',
                 ])
                 ->toArray();
@@ -145,7 +145,7 @@ class AddendumFieldInstrumentReportService
                 'esign_history' => $esignHistory,
                 'footer' => [
                     'generated_by' => auth()->user()?->name,
-                    'generated_at' => now()->format('d-m-Y H:i:s'),
+                    'generated_at' => now()->format('d/m/Y H:i:s'),
                 ],
             ];
 
@@ -235,7 +235,7 @@ class AddendumFieldInstrumentReportService
                         $columns[$key] = ['key' => $key, 'label' => self::cleanLabel($label)];
                     }
 
-                    $values[$key] = self::formatGridValue(is_array($field) ? ($field['value'] ?? null) : $field);
+                    $values[$key] = self::formatGridValue(is_array($field) ? ($field['value'] ?? null) : $field, (string) $key);
                 }
 
                 if (!empty($values)) $rows[] = $values;
@@ -280,8 +280,8 @@ class AddendumFieldInstrumentReportService
         ];
     }
 
-    /* grid cell value as printable text */
-    private static function formatGridValue($value): string
+    /* grid cell value as printable text (date columns -> DD/MM/YYYY) */
+    private static function formatGridValue($value, string $key = ''): string
     {
         if (is_array($value)) {
             if (empty($value)) return '-';
@@ -298,7 +298,59 @@ class AddendumFieldInstrumentReportService
 
         if ($value === null || $value === '') return '-';
 
+        if (stripos($key, 'date') !== false) {
+            $value = self::formatReportDate($value);
+        }
+
         return (string) $value;
+    }
+
+    /* any date/datetime -> DD/MM/YYYY, plus HH:mm[:ss] when the value carries a time */
+    private static function formatReportDate($value)
+    {
+        if ($value === null || $value === '') {
+            return $value;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            $value = $value->format('Y-m-d H:i:s');
+        }
+
+        if (!is_string($value)) {
+            return $value;
+        }
+
+        $text = trim($value);
+        $time = '(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?';
+
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})' . $time . '$/', $text, $m)) {
+            [$year, $month, $day] = [$m[1], $m[2], $m[3]];
+        } elseif (preg_match('/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})' . $time . '$/', $text, $m)) {
+            [$day, $month, $year] = [$m[1], $m[2], $m[3]];
+        } elseif (preg_match('/^(\d{1,2})-([A-Za-z]{3})-(\d{4})' . $time . '$/', $text, $m)) {
+            [$day, $year] = [$m[1], $m[3]];
+            $month = Carbon::parse('1 ' . $m[2] . ' 2000')->month;
+        } else {
+            return $value;
+        }
+
+        if (!checkdate((int) $month, (int) $day, (int) $year)) {
+            return $value;
+        }
+
+        $result = sprintf('%02d/%02d/%04d', $day, $month, $year);
+
+        $hour = $m[4] ?? null;
+        $minute = $m[5] ?? null;
+        $second = $m[6] ?? null;
+
+        $hasTime = $hour !== null && ((int) $hour + (int) $minute + (int) ($second ?? 0)) > 0;
+
+        if ($hasTime) {
+            $result .= ' ' . $hour . ':' . $minute . ($second !== null ? ':' . $second : '');
+        }
+
+        return $result;
     }
 
     /* department id(s) -> department name(s); values that are already names are kept */
@@ -406,6 +458,11 @@ class AddendumFieldInstrumentReportService
 
             $value = $field['value'] ?? null;
             $key = $field['key'] ?? '';
+
+            /* date fields -> DD/MM/YYYY (+ time when present) */
+            if (stripos((string) $key, 'date') !== false) {
+                $value = self::formatReportDate($value);
+            }
 
             if (str_contains($key, 'attachment')) {
                 if (!is_array($value) || empty($value)) $value = '-';
