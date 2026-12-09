@@ -73,6 +73,11 @@ class UnplannedCalibrationReportService
                     'value' => $recordNumber,
                 ],
                 [
+                    'key' => 'process',
+                    'label' => 'Process',
+                    'value' => $record->process?->name,
+                ],
+                [
                     'key' => 'initiator',
                     'label' => 'Initiator',
                     'value' => self::getProcessFieldValue($processFields, 'initiator') ?? $record->initiator?->name,
@@ -80,7 +85,7 @@ class UnplannedCalibrationReportService
                 [
                     'key' => 'dateOfInitiation',
                     'label' => 'Date of Initiation',
-                    'value' => self::formatReportDate($initiationDate, 'd-M-Y H:i:s'),
+                    'value' => self::formatReportDate($initiationDate, 'd/m/Y H:i:s'),
                 ],
                 [
                     'key' => 'short_description',

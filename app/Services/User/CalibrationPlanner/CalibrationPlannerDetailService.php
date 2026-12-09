@@ -51,7 +51,7 @@ class CalibrationPlannerDetailService
         }
     }
 
-    private static function refreshPlannerDates(ProcessRecord $planner): void
+    public static function refreshPlannerDates(ProcessRecord $planner): void
     {
         $children = self::findCalibrationChildren([$planner->id], $planner->process_id);
         $followUps = self::findFollowUpPlanners($planner);

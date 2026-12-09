@@ -7,6 +7,7 @@ use App\Helpers\PdfHelper;
 use App\Models\Department;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
+use App\Services\User\CalibrationPlanner\CalibrationPlannerDetailService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Arr;
@@ -59,6 +60,9 @@ class CalibrationReportService
     {
         try {
             $record = ProcessRecord::with(['process', 'department', 'initiator', 'gridRecords'])->findOrFail($id);
+
+            /* same live refresh the screen uses, so the report shows the current done dates */
+            CalibrationPlannerDetailService::refreshPlannerDates($record);
 
             $processFields = self::buildProcessFields($record);
 

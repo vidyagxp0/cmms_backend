@@ -97,17 +97,16 @@ class PreventiveMaintenancePlannerReportService
                 && isset($processFields['shortDescription'])
             ) ? 'shortDescription' : 'short_description';
 
-            $generalFields = self::prepareReportFields(
+            $generalFields = self::prepareReportFields(array_merge(
+                self::getFieldsByKeys($processFields, ['recordNumber']),
+                [['key' => 'process', 'label' => 'Process', 'value' => $record->process?->name]],
                 self::getFieldsByKeys($processFields, [
-                    'recordNumber',
-                    'siteLocationCode',
                     'initiator',
                     'dateOfInitiation',
-                    'initiationDepartment',
                     'master_department',
                     $shortDescriptionKey,
                 ])
-            );
+            ));
 
             /* comments and reviews, one block per department */
             $commentGroups = [];
