@@ -61,11 +61,17 @@ class PreventiveAddendumPlannerReportService
             }
             unset($field);
 
+            /* Prepare general information */
             $generalFields = self::prepareFields([
                 [
                     'key' => 'recordNumber',
                     'label' => 'Record Number',
                     'value' => self::value($processFields, 'recordNumber'),
+                ],
+                [
+                    'key' => 'processName',
+                    'label' => 'Process Name',
+                    'value' => $record->process?->name ?? '-',
                 ],
                 [
                     'key' => 'initiator',
@@ -80,12 +86,6 @@ class PreventiveAddendumPlannerReportService
                         self::value($processFields, 'dateOfInitiation')
                         ?? $record->initiation_date
                     ),
-                ],
-                [
-                    'key' => 'initiationDepartment',
-                    'label' => 'Initiation Department',
-                    'value' => $record->department?->name
-                        ?? self::value($processFields, 'initiationDepartment'),
                 ],
                 [
                     'key' => 'short_description',

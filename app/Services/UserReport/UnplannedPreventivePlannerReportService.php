@@ -87,15 +87,23 @@ class UnplannedPreventivePlannerReportService
                 && isset($processFields['shortDescription'])
             ) ? 'shortDescription' : 'short_description';
 
+            /* Prepare process name */
+            $processFields['processName'] = [
+                'key' => 'processName',
+                'label' => 'Process Name',
+                'value' => $record->process?->name ?? '-',
+            ];
+
+            /* Prepare general information */
             $generalFields = self::prepareReportFields(
                 self::getFieldsByKeys($processFields, [
                     'recordNumber',
-                    'siteLocationCode',
+                    'processName',
                     'initiator',
                     'dateOfInitiation',
-                    'initiationDepartment',
-                    'master_department',
                     $shortDescriptionKey,
+                    'siteLocationCode',
+                    'master_department',
                 ])
             );
 
@@ -104,7 +112,7 @@ class UnplannedPreventivePlannerReportService
 
             foreach (array_merge(
                 [self::getFieldsByKeys($processFields, ['comment', 'attachment'])],
-                self::getReviewGroups($processFields)
+                // self::getReviewGroups($processFields)
             ) as $group) {
                 if (empty($group)) {
                     continue;

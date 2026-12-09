@@ -12,7 +12,6 @@ use Throwable;
 
 class AddendumPreventiveManagementReport
 {
-    /* Generate preventive maintenance report */
     /* Generate addendum preventive maintenance report */
     public static function generateReport($id)
     {
@@ -25,8 +24,10 @@ class AddendumPreventiveManagementReport
                 'gridRecords',
                 'checklistRecords',
             ])->findOrFail($id);
+
             $fields = self::mapProcessFields($record->process_data);
             $recordAttachments = self::decodeArray($record->attachments);
+
             /* Resolve attachment values */
             foreach ($fields as $key => &$field) {
                 if (str_contains(strtolower($key), 'attachment')) {
@@ -34,26 +35,31 @@ class AddendumPreventiveManagementReport
                 }
             }
             unset($field);
+
             /* Resolve department names */
             $departmentKeys = [
                 'department',
                 'user_dept_selected_department',
                 'user_dept_second_selected_department',
             ];
+
             foreach ($departmentKeys as $key) {
                 if (isset($fields[$key]) && is_numeric($fields[$key]['value'])) {
                     $departmentId = $fields[$key]['value'];
                     $fields[$key]['value'] = \App\Models\Department::find($departmentId)?->name ?? $departmentId;
                 }
             }
+
             /* Prepare document information */
             $documentNumber = self::fieldValue($fields, 'documentNumber');
             $documentType = self::fieldValue($fields, 'documentType');
             $recordNumber = self::fieldValue($fields, 'recordNumber') ?: $record->id;
             $initiationDate = self::fieldValue($fields, 'dateOfInitiation');
+
             if (!$initiationDate && $record->initiation_date) {
                 $initiationDate = Carbon::parse($record->initiation_date)->format('d-m-Y H:i:s');
             }
+
             /* Prepare general information */
             $generalFields = self::prepareFields([
                 self::makeField('recordNumber', 'Record Number', $recordNumber),
@@ -62,6 +68,7 @@ class AddendumPreventiveManagementReport
                 self::makeField('dateOfInitiation', 'Date of Initiation', $initiationDate),
                 self::makeField('short_description', 'Short Description', self::fieldValue($fields, 'short_description') ?: $record->short_description),
             ]);
+
             /* Prepare equipment information */
             $maintenanceKeys = [
                 'equipmentInstrumentName',
@@ -74,7 +81,9 @@ class AddendumPreventiveManagementReport
                 'preventive_frequency',
                 'preventiveFrequency',
             ];
+
             $maintenanceFields = self::prepareFields(self::selectFields($fields, $maintenanceKeys));
+
             $sections = [
                 [
                     'type' => 'fields',
@@ -87,17 +96,26 @@ class AddendumPreventiveManagementReport
                     'fields' => $maintenanceFields,
                 ],
             ];
+
             /* Prepare initial remarks and attachments */
-            $initialFields = self::prepareFields(self::selectFields($fields, ['remark', 'comment', 'comments', 'attachment']));
+            $initialFields = self::prepareFields(self::selectFields($fields, [
+                'remark',
+                'comment',
+                'comments',
+                'attachment',
+            ]));
+
             if (!empty($initialFields)) {
                 $sections[] = [
                     'type' => 'fields',
-                    'title' => 'Remarks & Attachments',
+                    'title' => null,
                     'fields' => $initialFields,
                 ];
             }
+
             /* Prepare existing maintenance grid */
             $grid = self::prepareGrid($record->gridRecords);
+
             if (!empty($grid['rows']) && !empty($grid['columns'])) {
                 $sections[] = [
                     'type' => 'grid',
@@ -107,66 +125,74 @@ class AddendumPreventiveManagementReport
                     'sr_width' => $grid['sr_width'],
                 ];
             }
+
             /* Prepare user department review */
             $userReviewFields = self::prepareFields(self::selectFields($fields, [
                 'user_dept_selected_department',
                 'user_dept_review_comments',
                 'user_dept_review_attachment',
             ]));
+
             if (!empty($userReviewFields)) {
                 $sections[] = [
                     'type' => 'fields',
-                    'title' => 'User Department Review',
+                    'title' => null,
                     'fields' => $userReviewFields,
                 ];
             }
+
+            /* Debug checklist records */
+            \Log::info('Checklist Records Count', [
+                'record_id' => $record->id,
+                'count' => $record->checklistRecords->count(),
+            ]);
+
             /* Prepare checklist records */
             foreach (self::prepareChecklists($record->checklistRecords) as $checklist) {
                 $sections[] = $checklist;
             }
+
             /* Prepare engineer department review */
             $engineerReviewFields = self::prepareFields(self::selectFields($fields, [
                 'engineer_review_comments',
                 'engineer_review_attachment',
             ]));
-            if (!empty($engineerReviewFields)) {
-                $sections[] = [
-                    'type' => 'fields',
-                    'title' => 'Engineer Department Review',
-                    'fields' => $engineerReviewFields,
-                ];
-            }
+
             /* Prepare second user department review */
             $secondReviewFields = self::prepareFields(self::selectFields($fields, [
                 'user_dept_second_selected_department',
                 'user_dept_second_review_comments',
                 'user_dept_second_review_attachment',
             ]));
-            if (!empty($secondReviewFields)) {
-                $sections[] = [
-                    'type' => 'fields',
-                    'title' => 'User Department Second Review',
-                    'fields' => $secondReviewFields,
-                ];
-            }
+
             /* Prepare QA approval */
             $qaFields = self::prepareFields(self::selectFields($fields, [
                 'qa_approval_remark',
                 'qa_approval_comments',
                 'qa_approval_attachment',
             ]));
-            if (!empty($qaFields)) {
+
+            /* Combine remaining review fields */
+            $reviewFields = array_merge(
+                $engineerReviewFields,
+                $secondReviewFields,
+                $qaFields
+            );
+
+            if (!empty($reviewFields)) {
                 $sections[] = [
                     'type' => 'fields',
-                    'title' => 'QA Approval',
-                    'fields' => $qaFields,
+                    'title' => null,
+                    'fields' => $reviewFields,
                 ];
             }
+
             /* Prepare cancellation details */
             $cancellationFields = self::prepareFields(self::selectFields($fields, [
                 'cancellation_remark',
                 'cancellation_attachment',
             ]));
+
             if (!empty($cancellationFields)) {
                 $sections[] = [
                     'type' => 'fields',
@@ -192,7 +218,6 @@ class AddendumPreventiveManagementReport
                 ])
                 ->toArray();
 
-
             /* Prepare report data */
             $data = [
                 'header' => [
@@ -214,7 +239,9 @@ class AddendumPreventiveManagementReport
                     'generated_at' => now()->format('d-m-Y H:i:s'),
                 ],
             ];
+
             $fileName = preg_replace('/[^A-Za-z0-9._-]/', '-', (string) $recordNumber);
+
             /* Generate report using common PDF helper */
             return PdfHelper::generate(
                 'Reports.User.AddendumPreventiveManagementReport',
@@ -231,11 +258,13 @@ class AddendumPreventiveManagementReport
                     $pdf = Pdf::loadView('Reports.User.AddendumPreventiveManagementReport', $data);
                     $pdf->setPaper('a4', 'landscape');
                     $pdf->setOption('defaultFont', 'DejaVu Sans');
+
                     return $pdf->stream('preventive-maintenance-' . $fileName . '.pdf');
                 }
             );
         } catch (Throwable $e) {
             report($e);
+
             return ResponseHelper::error('Failed to generate preventive maintenance report.', 500);
         }
     }
@@ -244,19 +273,37 @@ class AddendumPreventiveManagementReport
     private static function prepareChecklists($checklistRecords): array
     {
         $sections = [];
+
         foreach ($checklistRecords ?? [] as $checklistRecord) {
             $checklist = self::decodeArray($checklistRecord->checklist_data);
-            if (empty($checklist['questions']))
+
+            /* Debug checklist structure */
+            \Log::info('Preventive Checklist Data', [
+                'id' => $checklistRecord->id,
+                'data' => $checklist,
+            ]);
+
+            if (empty($checklist['questions'])) {
+                \Log::warning('Checklist questions missing', [
+                    'id' => $checklistRecord->id,
+                    'keys' => array_keys($checklist),
+                ]);
                 continue;
+            }
+
             $columns = [];
             $rows = [];
+
             /* Prepare dynamic checklist columns */
             foreach ($checklist['questions'] as $question) {
                 foreach ($question['values'] ?? [] as $cell) {
                     $columnId = $cell['column_id'] ?? null;
+
                     if ($columnId === null)
                         continue;
+
                     $key = 'column_' . $columnId;
+
                     if (!isset($columns[$key])) {
                         $columns[$key] = [
                             'key' => $key,
@@ -265,33 +312,42 @@ class AddendumPreventiveManagementReport
                     }
                 }
             }
+
             /* Prepare checklist question rows */
             foreach ($checklist['questions'] as $question) {
                 $row = [
                     'question' => $question['question'] ?? '-',
                 ];
+
                 foreach ($columns as $key => $column) {
                     $row[$key] = '-';
                 }
+
                 foreach ($question['values'] ?? [] as $cell) {
                     $columnId = $cell['column_id'] ?? null;
+
                     if ($columnId === null)
                         continue;
+
                     $key = 'column_' . $columnId;
                     $row[$key] = self::formatChecklistValue($cell['value'] ?? null);
                 }
+
                 $rows[] = $row;
             }
+
             /* Prepare checklist column widths */
             $includeSerialNumber = (bool) ($checklist['include_serial_number'] ?? true);
             $srWidth = $includeSerialNumber ? 4 : 0;
             $questionWidth = empty($columns) ? 100 - $srWidth : 36;
             $remainingWidth = 100 - $srWidth - $questionWidth;
             $columnWidth = count($columns) ? round($remainingWidth / count($columns), 2) : 0;
+
             foreach ($columns as &$column) {
                 $column['width'] = $columnWidth;
             }
             unset($column);
+
             $checklistColumns = array_merge([
                 [
                     'key' => 'question',
@@ -299,6 +355,7 @@ class AddendumPreventiveManagementReport
                     'width' => $questionWidth,
                 ],
             ], array_values($columns));
+
             $sections[] = [
                 'type' => 'checklist',
                 'title' => $checklist['checklist_name'] ?? 'Preventive Maintenance Checklist',
@@ -308,35 +365,45 @@ class AddendumPreventiveManagementReport
                 'include_serial_number' => $includeSerialNumber,
             ];
         }
+
         return $sections;
     }
+
     /* Format checklist values and execution details */
     private static function formatChecklistValue($value): string
     {
         if ($value === null || $value === '')
             return '-';
+
         if (is_bool($value))
             return $value ? 'Yes' : 'No';
+
         if (is_array($value)) {
             if (array_key_exists('checked', $value)) {
                 $checked = filter_var($value['checked'], FILTER_VALIDATE_BOOLEAN);
                 $details = [$checked ? 'Executed' : 'Not Executed'];
+
                 if ($checked) {
                     if (!empty($value['signed_by'])) {
                         $details[] = 'Signed By: ' . $value['signed_by'];
                     }
+
                     if (!empty($value['signed_at'])) {
                         $details[] = 'Signed At: ' . $value['signed_at'];
                     }
+
                     if (array_key_exists('authenticated', $value)) {
                         $authenticated = filter_var($value['authenticated'], FILTER_VALIDATE_BOOLEAN);
                         $details[] = 'Authenticated: ' . ($authenticated ? 'Yes' : 'No');
                     }
                 }
+
                 return implode("\n", $details);
             }
+
             return empty($value) ? '-' : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
+
         return is_scalar($value) ? (string) $value : '-';
     }
 
@@ -344,23 +411,34 @@ class AddendumPreventiveManagementReport
     private static function mapProcessFields($value): array
     {
         $result = [];
+
         foreach (self::decodeArray($value) as $item) {
             if (!is_array($item) || empty($item['key']))
                 continue;
+
             $key = (string) $item['key'];
+
             $result[$key] = [
                 'key' => $key,
                 'label' => $item['label'] ?? self::label($key),
                 'value' => $item['value'] ?? null,
             ];
         }
+
         return $result;
     }
 
     /* Prepare grid rows and dynamic columns */
     private static function prepareGrid($gridRecords): array
     {
-        $skipKeys = ['row_id', 'equipmentDbId', 'weeklyPreventive', 'monthlyCalibration', 'calibrationFrequencyStartDate'];
+        $skipKeys = [
+            'row_id',
+            'equipmentDbId',
+            'weeklyPreventive',
+            'monthlyCalibration',
+            'calibrationFrequencyStartDate',
+        ];
+
         $columns = [];
         $rows = [];
 
@@ -368,6 +446,7 @@ class AddendumPreventiveManagementReport
             foreach (self::decodeArray($gridRecord->grid_data) as $gridRow) {
                 if (!is_array($gridRow))
                     continue;
+
                 $row = [];
 
                 foreach ($gridRow as $key => $field) {
@@ -375,6 +454,7 @@ class AddendumPreventiveManagementReport
                         continue;
 
                     $value = is_array($field) && array_key_exists('value', $field) ? $field['value'] : $field;
+
                     if (is_array($value))
                         continue;
 
@@ -384,6 +464,7 @@ class AddendumPreventiveManagementReport
                             'label' => self::cleanLabel(is_array($field) ? ($field['label'] ?? self::label($key)) : self::label($key)),
                         ];
                     }
+
                     $row[$key] = self::formatGridValue($value);
                 }
 
@@ -392,13 +473,20 @@ class AddendumPreventiveManagementReport
             }
         }
 
-        $weights = ['equipmentInstrumentName' => 12, 'equipmentInstrumentId' => 10, 'location' => 10, 'remark' => 8];
+        $weights = [
+            'equipmentInstrumentName' => 12,
+            'equipmentInstrumentId' => 10,
+            'location' => 10,
+            'remark' => 8,
+        ];
+
         $srWeight = 3;
         $defaultWeight = 7;
         $totalWeight = $srWeight;
 
         foreach ($columns as $key => $column)
             $totalWeight += $weights[$key] ?? $defaultWeight;
+
         foreach ($columns as $key => &$column) {
             $column['width'] = round((($weights[$key] ?? $defaultWeight) / $totalWeight) * 100, 2);
         }
@@ -427,10 +515,12 @@ class AddendumPreventiveManagementReport
     private static function selectFields(array $fields, array $keys): array
     {
         $result = [];
+
         foreach ($keys as $key) {
             if (isset($fields[$key]))
                 $result[] = $fields[$key];
         }
+
         return $result;
     }
 
@@ -438,9 +528,11 @@ class AddendumPreventiveManagementReport
     private static function getAttachments(array $attachments, string $key, $fallback): array
     {
         $result = [];
+
         foreach ($attachments as $item) {
             if (!is_array($item) || ($item['attachment_field'] ?? null) !== $key)
                 continue;
+
             $result[] = [
                 'name' => $item['name'] ?? $item['file_name'] ?? 'Attachment',
                 'file_name' => $item['file_name'] ?? null,
@@ -448,6 +540,7 @@ class AddendumPreventiveManagementReport
                 'url' => $item['url'] ?? null,
             ];
         }
+
         return $result ?: self::normaliseAttachments($fallback);
     }
 
@@ -456,13 +549,18 @@ class AddendumPreventiveManagementReport
     {
         if (is_string($value) && $value !== '')
             return [['name' => basename($value), 'url' => $value]];
+
         if (!is_array($value) || empty($value))
             return [];
 
         $result = [];
+
         foreach ($value as $item) {
             if (is_string($item) && $item !== '') {
-                $result[] = ['name' => basename($item), 'url' => $item];
+                $result[] = [
+                    'name' => basename($item),
+                    'url' => $item,
+                ];
             } elseif (is_array($item)) {
                 $result[] = [
                     'name' => $item['name'] ?? $item['file_name'] ?? 'Attachment',
@@ -472,6 +570,7 @@ class AddendumPreventiveManagementReport
                 ];
             }
         }
+
         return $result;
     }
 
@@ -479,11 +578,14 @@ class AddendumPreventiveManagementReport
     private static function prepareFields(array $fields): array
     {
         $result = [];
+
         foreach ($fields as $field) {
             if (!is_array($field))
                 continue;
+
             $key = strtolower((string) ($field['key'] ?? ''));
             $value = $field['value'] ?? null;
+
             $value = str_contains($key, 'attachment')
                 ? self::normaliseAttachments($value)
                 : self::normaliseValue($value);
@@ -494,6 +596,7 @@ class AddendumPreventiveManagementReport
                 'value' => $value,
             ];
         }
+
         return $result;
     }
 
@@ -503,15 +606,21 @@ class AddendumPreventiveManagementReport
         if (is_array($value)) {
             if (isset($value['name']))
                 return $value['name'];
+
             return empty($value) ? '-' : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
+
         return $value !== null && $value !== '' ? $value : '-';
     }
 
     /* Create report field */
     private static function makeField(string $key, string $label, $value): array
     {
-        return ['key' => $key, 'label' => $label, 'value' => $value];
+        return [
+            'key' => $key,
+            'label' => $label,
+            'value' => $value,
+        ];
     }
 
     /* Read process field value */
@@ -525,6 +634,7 @@ class AddendumPreventiveManagementReport
     {
         if (is_string($value))
             $value = json_decode($value, true);
+
         return is_array($value) ? $value : [];
     }
 
@@ -533,8 +643,10 @@ class AddendumPreventiveManagementReport
     {
         if ($value === null || $value === '')
             return '-';
+
         if (is_bool($value))
             return $value ? 'Yes' : 'No';
+
         return is_scalar($value) ? (string) $value : '-';
     }
 
@@ -548,6 +660,7 @@ class AddendumPreventiveManagementReport
     private static function label(string $key): string
     {
         $key = preg_replace('/([a-z])([A-Z])/', '$1 $2', $key);
+
         return ucwords(str_replace(['_', '-'], ' ', $key));
     }
 }

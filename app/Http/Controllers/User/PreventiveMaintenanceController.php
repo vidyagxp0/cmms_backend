@@ -70,6 +70,21 @@ class PreventiveMaintenanceController extends Controller
         }
     }
 
+    /* preventive maintenance report */
+    public function preventiveMaintenanceReport($id) 
+    {
+        try {
+            return PreventiveMaintenanceReportService::generateReport(
+                $id
+            );
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to load report.',
+            ], 500);
+        }
+    }
+
     /* calibration single report */
     public function addendumPreventivereventiveMaintenanceReport($id) 
     {

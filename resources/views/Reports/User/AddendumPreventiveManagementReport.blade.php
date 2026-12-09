@@ -346,9 +346,11 @@
                             <div class="empty-grid">No records available.</div>
                         @endif
                     </div>
-                @elseif(!empty($section['fields']))
-                    <div class="section">
-                        <div class="section-heading">{{ $section['title'] ?? '-' }}</div>
+                    @elseif(!empty($section['fields']))
+                        <div class="section">
+                            @if(!empty($section['title']))
+                                <div class="section-heading">{{ $section['title'] }}</div>
+                            @endif
                         {{-- Prepare field rows --}}
                         @php
                             $fieldRows = [];
