@@ -257,7 +257,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/show-addendum-peventive-management-record/{id}', [AddendumPreventiveManagementController::class, 'show'])->name('show-addendum-peventive-management-record');
         Route::put('/update-addendum-peventive-management-record/{id}', [AddendumPreventiveManagementController::class, 'update'])->name('update-addendum-peventive-management-record');
         Route::post('/addendumpeventiveManagement-record-stage/{id}',[AddendumPreventiveManagementController::class, 'moveStage'])->name('peventiveManagement-record-stage');
-        Route::get('/addendum-peventive-management-singleReport/{id}', [PreventiveMaintenanceController::class, 'preventiveMaintenanceReport'])->name('addendum-peventive-management-singleReport');
+        Route::get('/addendum-peventive-management-singleReport/{id}', [PreventiveMaintenanceController::class, 'addendumPreventivereventiveMaintenanceReport'])->name('addendum-peventive-management-singleReport');
         Route::get('/addendum-peventive-management-audit/{id}', [UserAuditController::class, 'preventiveMaintenanceAudit'])->name('addendum-peventive-management-audit');
 
         /* unplanned calibratin routes */

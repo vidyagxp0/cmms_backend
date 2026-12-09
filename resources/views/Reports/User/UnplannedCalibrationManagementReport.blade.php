@@ -308,16 +308,63 @@
             color: #52647a;
             font-size: 7.5px;
         }
-    
+
         /* PDF pagination */
-        * { box-sizing: border-box; }
-        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        table, .section, .grid-section, .report-content, .planner-chunk, .esign-section { break-inside: auto; page-break-inside: auto; }
-        thead { display: table-header-group; }
-        tbody { display: table-row-group; }
-        tr { break-inside: avoid; page-break-inside: avoid; }
-        .section-heading, .grid-title, .section-title, .planner-caption { break-after: avoid; page-break-after: avoid; }
-        .company-box, footer { display: none !important; }
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+
+        table,
+        .section,
+        .grid-section,
+        .report-content,
+        .planner-chunk,
+        .esign-section {
+            break-inside: auto;
+            page-break-inside: auto;
+        }
+
+        thead {
+            display: table-header-group;
+        }
+
+        tbody {
+            display: table-row-group;
+        }
+
+        tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        .section-heading,
+        .grid-title,
+        .section-title,
+        .planner-caption {
+            break-after: avoid;
+            page-break-after: avoid;
+        }
+
+        .company-box,
+        footer {
+            display: none !important;
+        }
+
+        /* Calibration remarks */
+        .remarks-pass {
+            color: #23734d;
+            font-weight: bold;
+        }
+
+        .remarks-fail {
+            color: #b91c1c;
+            font-weight: bold;
+        }
     </style>
 </head>
 
@@ -335,7 +382,7 @@
     <div class="page-wrap">
 
         {{-- Report title --}}
-        
+
         <div class="report-banner">{{ $header['report_title'] }}</div>
 
         <table class="meta-table">
@@ -352,9 +399,6 @@
                 @php
                     $tabTitle = $tab['tab_title'] ?? '-';
                 @endphp
-
-                {{-- tab title uses the same heading style as sections --}}
-                <div class="section-heading">{{ $tabTitle }}</div>
 
                 @foreach($tab['sections'] ?? [] as $section)
                     @if(!empty($section['fields']))
@@ -425,6 +469,42 @@
                     @endif
                 @endforeach
 
+                {{-- Calibration remarks --}}
+                @if($tabTitle === 'General Information' && !empty($remarksRow))
+                    @php
+                        $remarksValue = strtoupper(trim((string) ($remarksRow['value'] ?? '-')));
+                        $remarksClass = match ($remarksValue) {
+                            'PASS' => 'remarks-pass',
+                            'FAIL' => 'remarks-fail',
+                            default => '',
+                        };
+                        $remarksNote = match ($remarksValue) {
+                            'PASS' => 'The Calibration Results found within of specified accuracy and calibration of instruments',
+                            'FAIL' => 'The Calibration Results found outside the specified accuracy of the instrument',
+                            default => null,
+                        };
+                    @endphp
+                    <div class="review-row-section">
+                        <table class="review-row-table">
+                            <tbody>
+                                <tr>
+                                    <td class="review-label">{{ $remarksRow['label'] ?? 'Remarks' }}</td>
+                                    <td class="review-value" colspan="3">
+                                        <span class="{{ $remarksClass }}">{{ $remarksValue }}</span>
+                                    </td>
+                                </tr>
+                                @if($remarksNote)
+                                    <tr>
+                                        <td colspan="4" style="background: #fff; color: #2a3a4d; font-size: 8px;">
+                                            <strong>Remarks:</strong> {{ $remarksNote }}
+                                        </td>
+                                    </tr>
+                                @endif
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+
                 {{-- normal comments and attachment stay before the calibration grids --}}
                 @if($tabTitle === 'General Information' && !empty($commentsRow))
                     @php
@@ -477,64 +557,125 @@
                 {{-- calibration grids --}}
                 @if($tabTitle === 'General Information')
 
-                    {{-- calibration results --}}
+                    {{-- Calibration results --}}
                     @if(isset($grids['calibrationResults']))
                         @php
                             $rows = $grids['calibrationResults']['rows'] ?? [];
+                            $masterReadingColumns = [];
+                            $unitReadingColumns = [];
+                            $errorColumns = [];
+
+                            /* Collect columns across all grid rows */
+                            foreach ($rows as $row) {
+                                foreach ($row as $key => $field) {
+                                    if ($key === 'row_id' || !is_array($field)) {
+                                        continue;
+                                    }
+
+                                    $group = $field['group'] ?? null;
+                                    $column = [
+                                        'key' => $key,
+                                        'label' => $field['label'] ?? $key,
+                                    ];
+
+                                    if ($group === 'Master Instrument Readings in') {
+                                        $masterReadingColumns[$key] = $column;
+                                    } elseif ($group === 'Unit under calibration Readings in') {
+                                        $unitReadingColumns[$key] = $column;
+                                    } elseif ($group === 'Error in') {
+                                        $errorColumns[$key] = $column;
+                                    }
+                                }
+                            }
+
+                            /* Maintain column sequence */
+                            uksort($masterReadingColumns, 'strnatcasecmp');
+                            uksort($unitReadingColumns, 'strnatcasecmp');
+                            uksort($errorColumns, 'strnatcasecmp');
+
+                            /* Extract measurement units from grid values */
+                            $getColumnUnit = function ($key) use ($rows, $cellValue) {
+                                $units = [];
+
+                                foreach ($rows as $row) {
+                                    $value = $cellValue($row, $key);
+
+                                    if (!is_scalar($value) || $value === '-') {
+                                        continue;
+                                    }
+
+                                    if (preg_match('/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(.+)$/u', trim((string) $value), $matches)) {
+                                        $unit = trim($matches[1]);
+
+                                        if ($unit !== '' && !is_numeric($unit)) {
+                                            $units[] = $unit;
+                                        }
+                                    }
+                                }
+
+                                $units = array_unique($units);
+
+                                return count($units) === 1 ? reset($units) : '';
+                            };
                         @endphp
 
                         <div class="section grid-section">
                             <div class="grid-title">Calibration Results</div>
 
                             @if(!empty($rows))
-                                @php
-                                    /* columns from first row; service already removed "result" column */
-                                    $masterReadingColumns = [];
-                                    $unitReadingColumns = [];
-                                    $errorColumns = [];
-
-                                    foreach (($rows[0] ?? []) as $key => $field) {
-                                        if ($key === 'row_id') {
-                                            continue;
-                                        }
-
-                                        $group = $field['group'] ?? null;
-                                        $column = ['key' => $key, 'label' => $field['label'] ?? $key];
-
-                                        if ($group === 'Master Instrument Readings in') {
-                                            $masterReadingColumns[] = $column;
-                                        } elseif ($group === 'Unit under calibration Readings in') {
-                                            $unitReadingColumns[] = $column;
-                                        } elseif ($group === 'Error in') {
-                                            $errorColumns[] = $column;
-                                        }
-                                    }
-                                @endphp
-
                                 <table class="grid-table">
                                     <thead>
                                         <tr>
                                             <th class="grid-number" rowspan="2">Sr. No.</th>
 
                                             @if(!empty($masterReadingColumns))
-                                                <th colspan="{{ count($masterReadingColumns) }}">Master Instrument Readings in</th>
+                                                <th colspan="{{ count($masterReadingColumns) }}">
+                                                    Master Instrument Readings in
+                                                </th>
                                             @endif
 
                                             @if(!empty($unitReadingColumns))
-                                                <th colspan="{{ count($unitReadingColumns) }}">Unit under calibration Readings in</th>
+                                                <th colspan="{{ count($unitReadingColumns) }}">
+                                                    Unit Under Calibration Readings in
+                                                </th>
                                             @endif
 
-                                            @if(!empty($errorColumns))
-                                                <th rowspan="2">Error in</th>
-                                            @endif
+                                            @foreach($errorColumns as $column)
+                                                @php
+                                                    $unit = $getColumnUnit($column['key']);
+                                                @endphp
+
+                                                <th rowspan="2">
+                                                    {{ $unit !== '' ? 'Error in ' . $unit : $column['label'] }}
+                                                </th>
+                                            @endforeach
                                         </tr>
 
                                         <tr>
                                             @foreach($masterReadingColumns as $column)
-                                                <th>{{ $column['label'] }}</th>
+                                                @php
+                                                    $unit = $getColumnUnit($column['key']);
+                                                @endphp
+
+                                                <th>
+                                                    {{ $column['label'] }}
+                                                    @if($unit !== '')
+                                                        ({{ $unit }})
+                                                    @endif
+                                                </th>
                                             @endforeach
+
                                             @foreach($unitReadingColumns as $column)
-                                                <th>{{ $column['label'] }}</th>
+                                                @php
+                                                    $unit = $getColumnUnit($column['key']);
+                                                @endphp
+
+                                                <th>
+                                                    {{ $column['label'] }}
+                                                    @if($unit !== '')
+                                                        ({{ $unit }})
+                                                    @endif
+                                                </th>
                                             @endforeach
                                         </tr>
                                     </thead>
@@ -544,8 +685,14 @@
                                             <tr>
                                                 <td class="grid-number">{{ $rowIndex + 1 }}</td>
 
-                                                @foreach(array_merge($masterReadingColumns, $unitReadingColumns, $errorColumns) as $column)
-                                                    <td class="grid-value">{{ $cellValue($row, $column['key']) }}</td>
+                                                @foreach(array_merge(
+                                                        $masterReadingColumns,
+                                                        $unitReadingColumns,
+                                                        $errorColumns
+                                                    ) as $column)
+                                                    <td class="grid-value">
+                                                        {{ $cellValue($row, $column['key']) }}
+                                                    </td>
                                                 @endforeach
                                             </tr>
                                         @endforeach
@@ -557,32 +704,73 @@
                         </div>
                     @endif
 
-                    {{-- master instruments details --}}
+                    {{-- Master instruments details --}}
                     @if(isset($grids['masterInstrumentsDetails']))
                         @php
                             $rows = $grids['masterInstrumentsDetails']['rows'] ?? [];
+                            $columns = [];
+
+                            /* Define column sequence and width */
+                            $columnConfig = [
+                                'name' => ['label' => 'Name', 'width' => '22%'],
+                                'idno' => ['label' => 'ID No.', 'width' => '15%'],
+                                'accuracy' => ['label' => 'Accuracy', 'width' => '13%'],
+                                'range' => ['label' => 'Range', 'width' => '16%'],
+                                'calibrationdonedate' => ['label' => 'Calibration Done Date', 'width' => '15%'],
+                                'calibrationnextduedate' => ['label' => 'Calibration Next Due Date', 'width' => '15%'],
+                            ];
+
+                            /* Collect available grid columns */
+                            foreach ($rows as $row) {
+                                foreach ($row as $key => $field) {
+                                    if ($key === 'row_id' || !is_array($field)) {
+                                        continue;
+                                    }
+
+                                    $lowerKey = strtolower($key);
+
+                                    $columns[$lowerKey] = [
+                                        'key' => $key,
+                                        'label' => $columnConfig[$lowerKey]['label']
+                                            ?? $field['label']
+                                            ?? $key,
+                                        'width' => $columnConfig[$lowerKey]['width'] ?? null,
+                                    ];
+                                }
+                            }
+
+                            /* Arrange columns according to UI sequence */
+                            $orderedColumns = [];
+
+                            foreach ($columnConfig as $key => $config) {
+                                if (isset($columns[$key])) {
+                                    $orderedColumns[$key] = $columns[$key];
+                                }
+                            }
+
+                            foreach ($columns as $key => $column) {
+                                if (!isset($orderedColumns[$key])) {
+                                    $orderedColumns[$key] = $column;
+                                }
+                            }
+
+                            $columns = $orderedColumns;
+                            $useFixedWidths = array_keys($columns) === array_keys($columnConfig);
                         @endphp
 
                         <div class="section grid-section">
                             <div class="grid-title">Master Instruments Details</div>
 
                             @if(!empty($rows))
-                                @php
-                                    $columns = [];
-                                    foreach (($rows[0] ?? []) as $key => $field) {
-                                        if ($key === 'row_id') {
-                                            continue;
-                                        }
-                                        $columns[] = ['key' => $key, 'label' => $field['label'] ?? $key];
-                                    }
-                                @endphp
-
                                 <table class="grid-table">
                                     <thead>
                                         <tr>
                                             <th class="grid-number">Sr. No.</th>
+
                                             @foreach($columns as $column)
-                                                <th>{{ $column['label'] }}</th>
+                                                <th @if($useFixedWidths) style="width: {{ $column['width'] }};" @endif>
+                                                    {{ $column['label'] }}
+                                                </th>
                                             @endforeach
                                         </tr>
                                     </thead>
@@ -591,8 +779,11 @@
                                         @foreach($rows as $rowIndex => $row)
                                             <tr>
                                                 <td class="grid-number">{{ $rowIndex + 1 }}</td>
+
                                                 @foreach($columns as $column)
-                                                    <td class="grid-value">{{ $cellValue($row, $column['key']) }}</td>
+                                                    <td class="grid-value">
+                                                        {{ $cellValue($row, $column['key']) }}
+                                                    </td>
                                                 @endforeach
                                             </tr>
                                         @endforeach
@@ -699,40 +890,28 @@
         <table class="esign-table">
             <thead>
                 <tr>
-                    <th style="width: 5%;">Sr. No.</th>
-                    <th style="width: 17%;">Signed By</th>
-                    <th style="width: 18%;">Activity</th>
-                    <th style="width: 15%;">From Stage</th>
-                    <th style="width: 15%;">To Stage</th>
-                    <th style="width: 18%;">Comment</th>
-                    <th style="width: 12%;">Date & Time</th>
+                    <th style="width: 6%;">Sr. No.</th>
+                    <th style="width: 29%;">Signed By</th>
+                    <th style="width: 40%;">Activity</th>
+                    <th style="width: 25%;">Date & Time</th>
                 </tr>
             </thead>
 
             <tbody>
-                @forelse ($esign_history ?? [] as $index => $esign)
+                @forelse($esign_history ?? [] as $index => $esign)
                     <tr>
                         <td>{{ $index + 1 }}</td>
-
                         <td>
                             <span class="esign-status">
                                 {{ $esign['user_name'] ?? '-' }}
                             </span>
                         </td>
-
                         <td>{{ $esign['activity_name'] ?? '-' }}</td>
-
-                        <td>{{ $esign['from_stage'] ?? '-' }}</td>
-
-                        <td>{{ $esign['to_stage'] ?? '-' }}</td>
-
-                        <td>{{ $esign['comment'] ?? '-' }}</td>
-
                         <td>{{ $esign['performed_at'] ?? '-' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="empty-message">
+                        <td colspan="4" class="empty-message">
                             No electronic signature history available.
                         </td>
                     </tr>

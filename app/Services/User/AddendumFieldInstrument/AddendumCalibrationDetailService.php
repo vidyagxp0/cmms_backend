@@ -13,7 +13,7 @@ class AddendumCalibrationDetailService
 {
     private const PLANNER_PROCESS_ID = 3;
     private const MANAGEMENT_PROCESS_ID = 4;
-    private const QA_VERIFIED_ACTIVITY = 'QA Verification Complete';
+    private const QA_VERIFIED_ACTIVITY_ID = 27;
 
     /* Fetch planner with refreshed calibration dates */
     public static function getAddendumCalibrationPlannerRecord($id)
@@ -178,25 +178,18 @@ class AddendumCalibrationDetailService
 
         $dates = [];
 
-        $rows = DB::table('record_activity_histories as history')
-            ->join(
-                'activities as activity',
-                'activity.id',
-                '=',
-                'history.activity_id'
-            )
-            ->whereIn('history.process_record_id', $recordIds)
-            ->where('activity.name', self::QA_VERIFIED_ACTIVITY)
-            ->whereNotNull('history.performed_at')
-            ->orderBy('history.performed_at')
+        $rows = DB::table('record_activity_histories')
+            ->whereIn('process_record_id', $recordIds)
+            ->where('activity_id', self::QA_VERIFIED_ACTIVITY_ID)
+            ->whereNotNull('performed_at')
+            ->orderBy('performed_at')
             ->get([
-                'history.process_record_id',
-                'history.performed_at',
+                'process_record_id',
+                'performed_at',
             ]);
 
         foreach ($rows as $row) {
-            $dates[$row->process_record_id][] =
-                (string) $row->performed_at;
+            $dates[$row->process_record_id][] = (string) $row->performed_at;
         }
 
         return $dates;

@@ -8,6 +8,7 @@ use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
+use App\Models\Department;
 
 class PreventiveAddendumPlannerReportService
 {
@@ -62,16 +63,6 @@ class PreventiveAddendumPlannerReportService
 
             $generalFields = self::prepareFields([
                 [
-                    'key' => 'documentNumber',
-                    'label' => 'Document Number',
-                    'value' => self::value($processFields, 'documentNumber'),
-                ],
-                [
-                    'key' => 'documentType',
-                    'label' => 'Document Type',
-                    'value' => self::value($processFields, 'documentType'),
-                ],
-                [
                     'key' => 'recordNumber',
                     'label' => 'Record Number',
                     'value' => self::value($processFields, 'recordNumber'),
@@ -104,9 +95,28 @@ class PreventiveAddendumPlannerReportService
                 ],
             ]);
 
-            $instrumentFields = self::prepareFields(
-                self::getFieldsByKeys($processFields, ['year', 'block'])
-            );
+            /* Resolve selected department */
+            $departmentId = self::value($processFields, 'master_department');
+            $departmentName = is_numeric($departmentId)
+                ? Department::find($departmentId)?->name
+                : $departmentId;
+            $instrumentFields = self::prepareFields([
+                [
+                    'key' => 'year',
+                    'label' => 'Year',
+                    'value' => self::value($processFields, 'year'),
+                ],
+                [
+                    'key' => 'block',
+                    'label' => 'Block',
+                    'value' => self::value($processFields, 'block'),
+                ],
+                [
+                    'key' => 'master_department',
+                    'label' => 'Department',
+                    'value' => $departmentName ?? '-',
+                ],
+            ]);
 
             $grid = self::prepareGrid($record->gridRecords);
 
@@ -185,12 +195,9 @@ class PreventiveAddendumPlannerReportService
                 ->where('process_record_id', $record->id)
                 ->orderBy('performed_at')
                 ->get()
-                ->map(fn ($item) => [
+                ->map(fn($item) => [
                     'user_name' => $item->performedBy?->username ?? '-',
                     'activity_name' => $item->activity?->name ?? '-',
-                    'from_stage' => $item->stage?->name ?? '-',
-                    'to_stage' => $item->targetStage?->name ?? '-',
-                    'comment' => $item->comment ?: '-',
                     'performed_at' => $item->performed_at
                         ? Carbon::parse($item->performed_at)->format('d-m-Y H:i:s')
                         : '-',
@@ -259,64 +266,58 @@ class PreventiveAddendumPlannerReportService
     {
         $rows = [];
         $year = null;
-
         foreach ($gridRecords ?? [] as $gridRecord) {
             $gridData = self::decodeArray($gridRecord->grid_data);
-
             foreach ($gridData as $row) {
                 if (!is_array($row)) {
                     continue;
                 }
-
+                /* Normalize grid values */
                 $normalized = [];
-
                 foreach ($row as $key => $field) {
                     if ($key === 'row_id') {
                         continue;
                     }
-
                     $normalized[$key] = self::extractValue($field);
                 }
-
                 $planned = [];
                 $executed = [];
-
+                $frequency = [];
+                /* Prepare monthly maintenance schedule */
                 foreach (self::MONTHS as $monthKey => $monthName) {
                     $plannedDate = $normalized[$monthKey . '_planned'] ?? null;
                     $executedDate = $normalized[$monthKey . '_executed'] ?? null;
-
+                    $frequencyValue = $normalized[$monthKey . '_frequency'] ?? null;
                     $planned[$monthKey] = self::formatDate($plannedDate);
                     $executed[$monthKey] = self::formatDate($executedDate);
-
+                    $frequency[$monthKey] = !empty($frequencyValue) && is_scalar($frequencyValue)
+                        ? ucwords(str_replace(['-', '_'], ' ', (string) $frequencyValue))
+                        : '-';
                     if (!$year && $plannedDate) {
                         $year = self::extractYear($plannedDate);
                     }
-
                     if (!$year && $executedDate) {
                         $year = self::extractYear($executedDate);
                     }
                 }
-
                 $rows[] = [
                     'name' => $normalized['equipmentInstrumentName'] ?? '-',
                     'code' => $normalized['equipmentInstrumentId'] ?? '-',
                     'location' => $normalized['location'] ?? '-',
                     'planned' => $planned,
                     'executed' => $executed,
+                    'frequency' => $frequency,
                     'remark' => $normalized['remark'] ?? '-',
                 ];
             }
         }
-
         $months = [];
-
         foreach (self::MONTHS as $key => $name) {
             $months[] = [
                 'key' => $key,
                 'name' => $name,
             ];
         }
-
         return [
             'year' => $year,
             'months' => $months,

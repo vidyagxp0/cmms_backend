@@ -78,7 +78,7 @@
         }
         /* Field tables */
         .field-table {
-            margin-bottom: 8px;
+            margin-bottom: 10px;
         }
         .field-table td {
             border: 1px solid #d1deeb;
@@ -116,22 +116,27 @@
             background: #dce9f6;
             color: #174477;
             border: 1px solid #aebfd2;
-            padding: 5px 2px;
+            padding: 6px 2px;
             text-align: center;
             font-size: 7px;
             font-weight: bold;
+            vertical-align: middle;
             overflow-wrap: break-word;
         }
         .planner-table td {
             border: 1px solid #c7d5e3;
-            padding: 5px 3px;
+            padding: 5px 2px;
             text-align: center;
             font-size: 7px;
             color: #243b53;
             vertical-align: middle;
             overflow-wrap: break-word;
         }
-        .planner-table tbody tr:nth-child(even) {
+        .planner-table tbody.equipment-group {
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+        .planner-table tbody.equipment-group:nth-of-type(even) {
             background: #f4f8fc;
         }
         .equipment-name {
@@ -142,16 +147,25 @@
         .equipment-code, .equipment-location, .equipment-remark {
             text-align: left !important;
         }
+        .schedule-label {
+            background: #f1f6fb;
+            color: #174477 !important;
+            font-weight: bold;
+            text-align: left !important;
+            padding-left: 4px !important;
+        }
         .month-cell {
-            line-height: 1.6;
+            line-height: 1.4;
         }
-        .planned {
-            color: #174477;
-            font-weight: bold;
+        .planned-date {
+            color: #174477 !important;
         }
-        .executed {
-            color: #27805b;
-            font-weight: bold;
+        .executed-date {
+            color: #27805b !important;
+        }
+        .frequency-value {
+            color: #243b53 !important;
+            font-size: 6.5px !important;
         }
         .empty-state {
             text-align: center;
@@ -236,9 +250,16 @@
         </table>
         {{-- Report sections --}}
         @foreach($sections ?? [] as $section)
-            <div class="section-heading">
-                {{ $section['title'] ?? '-' }}
-            </div>
+            {{-- Display applicable section headings --}}
+            @if(!in_array($section['title'] ?? '', [
+                'Comments & Attachments',
+                'HOD / Designee Review',
+                'QA Approval Review',
+            ], true))
+                <div class="section-heading">
+                    {{ $section['title'] ?? '-' }}
+                </div>
+            @endif
             {{-- Field information --}}
             @if(($section['type'] ?? '') === 'fields')
                 @php
@@ -251,12 +272,10 @@
                                 <tr>
                                     @foreach($fieldPair as $field)
                                         <td class="field-label">{{ $field['label'] ?? '-' }}</td>
-                                        <td class="field-value">{{ $field['value'] ?? '-' }}</td>
+                                        <td class="field-value" @if(count($fieldPair) === 1) colspan="3" @endif>
+                                            {{ $field['value'] ?? '-' }}
+                                        </td>
                                     @endforeach
-                                    @if(count($fieldPair) === 1)
-                                        <td class="field-label"></td>
-                                        <td class="field-value"></td>
-                                    @endif
                                 </tr>
                             @endforeach
                         </tbody>
@@ -278,43 +297,63 @@
                     <table class="planner-table">
                         <thead>
                             <tr>
-                                <th style="width: 3%;">Sr.</th>
-                                <th style="width: 12%;">Equipment Name</th>
-                                <th style="width: 9%;">Equipment Code</th>
-                                <th style="width: 8%;">Location</th>
+                                <th style="width: 2.5%;">Sr.</th>
+                                <th style="width: 11%;">Equipment Name</th>
+                                <th style="width: 8%;">Equipment Code</th>
+                                <th style="width: 7%;">Location</th>
+                                <th style="width: 7%;">Schedule</th>
                                 @foreach($section['months'] ?? [] as $month)
-                                    <th style="width: 4.5%;">
+                                    <th style="width: 5%;">
                                         {{ substr($month['name'], 0, 3) }}
                                     </th>
                                 @endforeach
-                                <th style="width: 9%;">Remark</th>
+                                <th style="width: 4.5%;">Remark</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            @foreach($section['rows'] as $index => $row)
+                        @foreach($section['rows'] as $index => $row)
+                            <tbody class="equipment-group">
+                                {{-- Planned date --}}
                                 <tr>
-                                    <td>{{ $index + 1 }}</td>
-                                    <td class="equipment-name">{{ $row['name'] ?? '-' }}</td>
-                                    <td class="equipment-code">{{ $row['code'] ?? '-' }}</td>
-                                    <td class="equipment-location">{{ $row['location'] ?? '-' }}</td>
+                                    <td rowspan="3">{{ $index + 1 }}</td>
+                                    <td rowspan="3" class="equipment-name">
+                                        {{ $row['name'] ?? '-' }}
+                                    </td>
+                                    <td rowspan="3" class="equipment-code">
+                                        {{ $row['code'] ?? '-' }}
+                                    </td>
+                                    <td rowspan="3" class="equipment-location">
+                                        {{ $row['location'] ?? '-' }}
+                                    </td>
+                                    <td class="schedule-label">Planned Date</td>
                                     @foreach($section['months'] ?? [] as $month)
-                                        @php
-                                            $monthKey = $month['key'];
-                                            $plannedDate = $row['planned'][$monthKey] ?? '-';
-                                            $executedDate = $row['executed'][$monthKey] ?? '-';
-                                        @endphp
-                                        <td class="month-cell">
-                                            <span class="planned">P:</span>
-                                            {{ $plannedDate }}
-                                            <br>
-                                            <span class="executed">E:</span>
-                                            {{ $executedDate }}
+                                        <td class="month-cell planned-date">
+                                            {{ $row['planned'][$month['key']] ?? '-' }}
                                         </td>
                                     @endforeach
-                                    <td class="equipment-remark">{{ $row['remark'] ?? '-' }}</td>
+                                    <td rowspan="3" class="equipment-remark">
+                                        {{ $row['remark'] ?? '-' }}
+                                    </td>
                                 </tr>
-                            @endforeach
-                        </tbody>
+                                {{-- Executed date --}}
+                                <tr>
+                                    <td class="schedule-label">Executed</td>
+                                    @foreach($section['months'] ?? [] as $month)
+                                        <td class="month-cell executed-date">
+                                            {{ $row['executed'][$month['key']] ?? '-' }}
+                                        </td>
+                                    @endforeach
+                                </tr>
+                                {{-- Maintenance frequency --}}
+                                <tr>
+                                    <td class="schedule-label">Frequency</td>
+                                    @foreach($section['months'] ?? [] as $month)
+                                        <td class="month-cell frequency-value">
+                                            {{ $row['frequency'][$month['key']] ?? '-' }}
+                                        </td>
+                                    @endforeach
+                                </tr>
+                            </tbody>
+                        @endforeach
                     </table>
                 @else
                     <div class="empty-state">No equipment records available.</div>
@@ -328,12 +367,9 @@
                 <thead>
                     <tr>
                         <th style="width: 5%;">Sr. No.</th>
-                        <th style="width: 17%;">Signed By</th>
-                        <th style="width: 18%;">Activity</th>
-                        <th style="width: 15%;">From Stage</th>
-                        <th style="width: 15%;">To Stage</th>
-                        <th style="width: 18%;">Comment</th>
-                        <th style="width: 12%;">Date & Time</th>
+                        <th style="width: 25%;">Signed By</th>
+                        <th style="width: 45%;">Activity</th>
+                        <th style="width: 25%;">Date & Time</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -344,14 +380,13 @@
                                 <span class="esign-status">{{ $esign['user_name'] ?? '-' }}</span>
                             </td>
                             <td>{{ $esign['activity_name'] ?? '-' }}</td>
-                            <td>{{ $esign['from_stage'] ?? '-' }}</td>
-                            <td>{{ $esign['to_stage'] ?? '-' }}</td>
-                            <td>{{ $esign['comment'] ?? '-' }}</td>
                             <td>{{ $esign['performed_at'] ?? '-' }}</td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="empty-message">No electronic signature history available.</td>
+                            <td colspan="4" class="empty-message">
+                                No electronic signature history available.
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>

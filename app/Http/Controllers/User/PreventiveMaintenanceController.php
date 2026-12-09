@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\User;
 
 use App\Http\Controllers\Controller;
+use App\Services\User\AddendumPreventiveManagementService\AddendumPreventiveManagementRecord;
 use App\Services\User\PreventivePlanner\PreventiveMaintenanceService;
+use App\Services\UserReport\AddendumPreventiveManagementReport;
 use App\Services\UserReport\PreventiveMaintenanceReportService;
 use Illuminate\Http\Request;
 use App\Http\Requests\User\RecordActivityRequest;
@@ -69,10 +71,10 @@ class PreventiveMaintenanceController extends Controller
     }
 
     /* calibration single report */
-    public function preventiveMaintenanceReport($id) 
+    public function addendumPreventivereventiveMaintenanceReport($id) 
     {
         try {
-            return PreventiveMaintenanceReportService::generateReport(
+            return AddendumPreventiveManagementReport::generateReport(
                 $id
             );
         } catch (\Exception $e) {

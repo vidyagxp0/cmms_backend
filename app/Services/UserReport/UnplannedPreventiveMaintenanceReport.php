@@ -59,7 +59,6 @@ class UnplannedPreventiveMaintenanceReport
                 self::makeField('recordNumber', 'Record Number', $recordNumber),
                 self::makeField('process', 'Process', $record->process?->name),
                 self::makeField('initiator', 'Initiator', $record->initiator?->name ?: ($fields['initiator']['value'] ?? null)),
-                self::makeField('initiationDepartment', 'Initiation Department', $record->department?->name ?: ($fields['initiationDepartment']['value'] ?? null)),
                 self::makeField('dateOfInitiation', 'Date of Initiation', $initiationDate),
                 self::makeField('short_description', 'Short Description', $record->short_description ?: ($fields['short_description']['value'] ?? null)),
             ]);
@@ -98,9 +97,6 @@ class UnplannedPreventiveMaintenanceReport
                 ->map(fn ($item) => [
                     'user_name' => $item->performedBy?->username ?? '-',
                     'activity_name' => $item->activity?->name ?? '-',
-                    'from_stage' => $item->stage?->name ?? '-',
-                    'to_stage' => $item->targetStage?->name ?? '-',
-                    'comment' => $item->comment ?: '-',
                     'performed_at' => $item->performed_at ? Carbon::parse($item->performed_at)->format('d-m-Y H:i:s') : '-',
                 ])
                 ->toArray();

@@ -2,6 +2,7 @@
 
 namespace App\Services\User\AddendumCalibrationManagementService;
 
+use App\Helpers\CalibrationDateHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
@@ -159,13 +160,8 @@ class AddendumCalibrationManagementRecord
             ])->findOrFail($id);
 
             /* QA verification date from history */
-            $qaVerifiedAt = RecordActivityHistory::where(
-                'process_record_id',
-                $processRecord->id
-            )
-                ->whereHas('activity', function ($query) {
-                    $query->where('name', 'QA Verification Complete');
-                })
+            $qaVerifiedAt = RecordActivityHistory::where('process_record_id', $processRecord->id)
+                ->where('activity_id', 27)
                 ->latest('performed_at')
                 ->value('performed_at');
 
@@ -1549,7 +1545,9 @@ class AddendumCalibrationManagementRecord
                 );
             }
 
-            /* record activity code */
+            /* Record activity history */
+            $performedAt = now();
+
             RecordActivityHistory::create([
                 'process_record_id' => $processRecord->id,
                 'activity_id' => $activity->id,
@@ -1557,7 +1555,7 @@ class AddendumCalibrationManagementRecord
                 'stage_id' => $currentStage->id,
                 'target_stage' => $targetStage->id,
                 'comment' => $request->comment,
-                'performed_at' => now(),
+                'performed_at' => $performedAt,
             ]);
 
             /* update current stage */
@@ -1599,6 +1597,14 @@ class AddendumCalibrationManagementRecord
 
             ActivityNotificationService::notify($processRecord, $activity, $request->comment);
             ActivityNotificationService::syncCompletedStage($processRecord, $activity);
+
+            /* Update calibration done date on QA verification */
+            if ((int) $activity->id === 27) {
+                CalibrationDateHelper::updateCalibrationDoneDate(
+                    $processRecord->id,
+                    $performedAt->copy()->timezone('Asia/Kolkata')->toDateString()
+                );
+            }
 
             DB::commit();
 

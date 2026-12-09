@@ -15,13 +15,11 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 
 class UnplannedCalibrationManagementReport
-
 {
 
     /* generate calibration management report */
 
     public static function generateReport($id)
-
     {
 
         try {
@@ -117,22 +115,43 @@ class UnplannedCalibrationManagementReport
             /* general information */
 
             $systemInformation = self::prepareReportFields(self::getFieldsByKeys($processFields, [
-
-                'recordNumber', 'siteLocationCode', 'initiator', 'dateOfInitiation',
-
-                'initiationDepartment', 'shortDescription',
-
+                'recordNumber',
+                'siteLocationCode',
+                'initiator',
+                'dateOfInitiation',
+                'shortDescription',
             ]));
 
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
 
-                'instrumentName', 'instrumentId', 'location', 'make', 'model', 'instrumentRange',
+                'instrumentName',
+                'instrumentId',
+                'location',
+                'make',
+                'model',
+                'instrumentRange',
 
-                'leastCount', 'accuracy', 'calibrationTestPoints', 'operatingRange',
+                'leastCount',
+                'accuracy',
+                'calibrationTestPoints',
+                'operatingRange',
 
-                'envTemperature', 'envHumidity', 'previousCalibrationDate', 'nextCalibrationDate',
+                'envTemperature',
+                'envHumidity',
+                'previousCalibrationDate',
+                'nextCalibrationDate',
+                'category'
 
             ]));
+
+            /* Prepare calibration remarks */
+            $remarksRow = self::prepareReportFields(
+                self::getFieldsByKeys($processFields, ['remarks'])
+            )[0] ?? [
+                'key' => 'remarks',
+                'label' => 'Remarks',
+                'value' => '-',
+            ];
 
             /* prepare comments and review rows */
             $commentsRow = self::prepareReviewRow(
@@ -167,21 +186,17 @@ class UnplannedCalibrationManagementReport
                 ],
             ];
 
+            /* Prepare electronic signature history */
             $esignHistory = RecordActivityHistory::with([
                 'performedBy:id,username',
                 'activity:id,name',
-                'stage:id,name',
-                'targetStage:id,name',
             ])
                 ->where('process_record_id', $record->id)
                 ->orderBy('performed_at')
                 ->get()
-                ->map(fn ($item) => [
+                ->map(fn($item) => [
                     'user_name' => $item->performedBy?->username ?? '-',
                     'activity_name' => $item->activity?->name ?? '-',
-                    'from_stage' => $item->stage?->name ?? '-',
-                    'to_stage' => $item->targetStage?->name ?? '-',
-                    'comment' => $item->comment ?: '-',
                     'performed_at' => $item->performed_at
                         ? Carbon::parse($item->performed_at)->format('d-m-Y H:i:s')
                         : '-',
@@ -193,11 +208,10 @@ class UnplannedCalibrationManagementReport
             $data = [
 
                 'header' => [
-
                     'company_name' => 'Shilpa Medicare Pvt Ltd',
-
                     'report_title' => $record->process?->name ?? 'Unplanned Calibration Management',
-
+                    'document_number' => self::getProcessFieldValue($processFields, 'documentNumber') ?? '-',
+                    'document_type' => self::getProcessFieldValue($processFields, 'documentType') ?? '-',
                 ],
 
                 'record' => [
@@ -223,6 +237,7 @@ class UnplannedCalibrationManagementReport
                 ],
 
                 'tabs' => $tabs,
+                'remarksRow' => $remarksRow,
                 'commentsRow' => $commentsRow,
                 'reviewRows' => $reviewRows,
                 'esign_history' => $esignHistory,
@@ -293,7 +308,6 @@ class UnplannedCalibrationManagementReport
     /* prepare grid data */
 
     private static function prepareGridData($gridRecords)
-
     {
 
         $grids = [];
@@ -434,112 +448,111 @@ class UnplannedCalibrationManagementReport
 
     }
 
-    /* prepare calibration result rows */
-
+    /* Prepare calibration result rows */
     private static function prepareCalibrationResultRows($rows)
-
     {
-
         $result = [];
+        $hasValue = fn($value) => $value !== null && $value !== '';
+
+        /* Identify active numbered columns across all rows */
+        $activeNumberedColumns = [
+            'masterinstrumentreadings' => false,
+            'unitundercalibrationreading' => false,
+            'errorin' => false,
+        ];
 
         foreach ($rows as $row) {
+            foreach ($row as $key => $field) {
+                $value = self::getRowFieldValue($row, $key);
 
-            if (!is_array($row)) {
+                if (!$hasValue($value))
+                    continue;
 
-                continue;
-
+                foreach ($activeNumberedColumns as $prefix => $active) {
+                    if (preg_match('/^' . $prefix . '\d+$/i', $key)) {
+                        $activeNumberedColumns[$prefix] = true;
+                    }
+                }
             }
+        }
 
-            /* if the base field has a value, the numbered columns are hidden */
-
-            $masterBaseValue = self::getRowFieldValue($row, 'masterInstrumentReadings');
-
-            $unitBaseValue = self::getRowFieldValue($row, 'unitUnderCalibrationReading');
+        foreach ($rows as $row) {
+            if (!is_array($row))
+                continue;
 
             $preparedRow = [];
 
             foreach ($row as $key => $field) {
-
                 if ($key === 'row_id') {
-
-                    $preparedRow['row_id'] = $field;
-
+                    $preparedRow[$key] = $field;
                     continue;
-
                 }
 
-                if (strtolower($key) === 'result') {
+                $lowerKey = strtolower($key);
 
+                if ($lowerKey === 'result')
                     continue;
 
-                }
+                $fieldValue = self::getRowFieldValue($row, $key);
+                $group = null;
 
-                $lowerKey = strtolower((string) $key);
-
-                if ($masterBaseValue !== null && $masterBaseValue !== '' && preg_match('/^masterinstrumentreadings\d+$/i', $key)) {
-
+                /* Hide unused base columns */
+                if (
+                    isset($activeNumberedColumns[$lowerKey]) &&
+                    $activeNumberedColumns[$lowerKey] &&
+                    !$hasValue($fieldValue)
+                ) {
                     continue;
-
                 }
 
-                if ($unitBaseValue !== null && $unitBaseValue !== '' && preg_match('/^unitundercalibrationreading\d+$/i', $key)) {
-
-                    continue;
-
-                }
-
-                $fieldValue = is_array($field) ? ($field['value'] ?? null) : $field;
-
-                $fieldLabel = self::formatGridColumnLabel($key, 'calibrationResults', is_array($field) ? ($field['label'] ?? null) : null);
-
-                if (str_starts_with($lowerKey, 'masterinstrumentreadings') || str_starts_with($lowerKey, 'reading')) {
-
+                /* Identify column groups */
+                if (
+                    str_starts_with($lowerKey, 'masterinstrumentreadings') ||
+                    str_starts_with($lowerKey, 'reading')
+                ) {
                     $group = 'Master Instrument Readings in';
-
-                } elseif (str_starts_with($lowerKey, 'unitundercalibrationreading') || str_starts_with($lowerKey, 'result')) {
-
+                } elseif (
+                    str_starts_with($lowerKey, 'unitundercalibrationreading') ||
+                    str_starts_with($lowerKey, 'result')
+                ) {
                     $group = 'Unit under calibration Readings in';
-
-                } elseif ($lowerKey === 'error' || $lowerKey === 'errorin') {
-
+                } elseif (
+                    str_starts_with($lowerKey, 'errorin') ||
+                    $lowerKey === 'error'
+                ) {
                     $group = 'Error in';
+                }
 
-                } else {
+                $fieldLabel = self::formatGridColumnLabel(
+                    $key,
+                    'calibrationResults',
+                    is_array($field) ? ($field['label'] ?? null) : null
+                );
 
-                    $group = null;
-
+                /* Prepare numbered error labels */
+                if (preg_match('/^errorin(\d+)$/i', $key, $matches)) {
+                    $fieldLabel = 'Error in ' . $matches[1];
                 }
 
                 $preparedRow[$key] = [
-
                     'key' => $key,
-
                     'label' => $fieldLabel,
-
                     'value' => $fieldValue,
-
                     'group' => $group,
-
                 ];
-
             }
 
             if (!empty($preparedRow)) {
-
                 $result[] = $preparedRow;
-
             }
-
         }
 
         return $result;
-
     }
 
     /* get a grid row field value */
 
     private static function getRowFieldValue($row, $key)
-
     {
 
         if (!array_key_exists($key, $row)) {
@@ -554,82 +567,153 @@ class UnplannedCalibrationManagementReport
 
     }
 
-    /* prepare master instrument detail rows */
 
+    /* Prepare master instrument detail rows */
     private static function prepareMasterInstrumentRows($rows)
-
     {
-
         $result = [];
+        $instrumentIds = [];
 
+        /* Collect master instrument IDs */
         foreach ($rows as $row) {
-
-            if (!is_array($row)) {
-
+            if (!is_array($row))
                 continue;
 
+            $instrumentId = self::getRowFieldValue($row, 'name');
+
+            if (is_numeric($instrumentId)) {
+                $instrumentIds[] = $instrumentId;
             }
+        }
+
+        /* Fetch master instrument details */
+        $instruments = InstrumentMaster::whereIn('id', array_unique($instrumentIds))
+            ->get()
+            ->keyBy('id');
+
+        foreach ($rows as $row) {
+            if (!is_array($row))
+                continue;
 
             $preparedRow = [];
-
-            /* hide numbered columns when the main field has data */
-
             $accuracyValue = self::getRowFieldValue($row, 'accuracy');
-
             $rangeValue = self::getRowFieldValue($row, 'range');
 
             foreach ($row as $key => $field) {
-
                 if ($key === 'row_id') {
-
-                    $preparedRow['row_id'] = $field;
-
+                    $preparedRow[$key] = $field;
                     continue;
-
                 }
 
-                if ($accuracyValue !== null && $accuracyValue !== '' && preg_match('/^accuracy\d+$/i', $key)) {
-
+                if (
+                    $accuracyValue !== null &&
+                    $accuracyValue !== '' &&
+                    preg_match('/^accuracy\d+$/i', $key)
+                ) {
                     continue;
-
                 }
 
-                if ($rangeValue !== null && $rangeValue !== '' && preg_match('/^range\d+$/i', $key)) {
-
+                if (
+                    $rangeValue !== null &&
+                    $rangeValue !== '' &&
+                    preg_match('/^range\d+$/i', $key)
+                ) {
                     continue;
-
                 }
 
-                $fieldValue = is_array($field) ? ($field['value'] ?? null) : $field;
+                $fieldValue = self::getRowFieldValue($row, $key);
+                $lowerKey = strtolower($key);
+
+                /* Resolve master instrument name */
+                if ($lowerKey === 'name' && is_numeric($fieldValue)) {
+                    $instrument = $instruments->get($fieldValue);
+
+                    if ($instrument) {
+                        $instrumentName = $instrument->instrument_name;
+                        $instrumentCode = self::getRowFieldValue($row, 'IdNo')
+                            ?? $instrument->id_no
+                            ?? null;
+
+                        $fieldValue = !empty($instrumentName)
+                            ? (!empty($instrumentCode)
+                                ? $instrumentName . ' (' . $instrumentCode . ')'
+                                : $instrumentName)
+                            : '-';
+                    } else {
+                        $fieldValue = '-';
+                    }
+                }
+
+                /* Format calibration dates */
+                if (
+                    in_array($lowerKey, [
+                        'calibrationdonedate',
+                        'calibrationnextduedate',
+                        'calibrationnewduedate',
+                    ], true)
+                ) {
+                    $fieldValue = self::formatGridCalibrationDate($fieldValue);
+                }
 
                 $preparedRow[$key] = [
-
                     'key' => $key,
-
-                    'label' => self::formatGridColumnLabel($key, 'masterInstrumentsDetails', is_array($field) ? ($field['label'] ?? null) : null),
-
+                    'label' => self::formatGridColumnLabel(
+                        $key,
+                        'masterInstrumentsDetails',
+                        is_array($field) ? ($field['label'] ?? null) : null
+                    ),
                     'value' => $fieldValue,
-
                 ];
-
             }
 
             if (!empty($preparedRow)) {
-
                 $result[] = $preparedRow;
-
             }
-
         }
 
         return $result;
+    }
 
+    /* Format calibration grid dates */
+    private static function formatGridCalibrationDate($date)
+    {
+        if ($date === null || $date === '') {
+            return null;
+        }
+
+        if ($date instanceof \DateTimeInterface) {
+            return $date->format('d/m/Y');
+        }
+
+        $date = trim((string) $date);
+
+        $formats = [
+            'Y-m-d',
+            'd/m/Y',
+            'd-m-Y',
+            'Y-m-d H:i:s',
+            'Y-m-d\TH:i:s.u\Z',
+            'Y-m-d\TH:i:sP',
+        ];
+
+        foreach ($formats as $format) {
+            try {
+                $parsedDate = Carbon::createFromFormat('!' . $format, $date);
+
+                if ($parsedDate && $parsedDate->format($format) === $date) {
+                    return $parsedDate->format('d/m/Y');
+                }
+            } catch (\Exception $e) {
+                continue;
+            }
+        }
+
+        return $date;
     }
 
     /* grid title */
 
     private static function getGridTitle($gridName)
-
     {
 
         $titles = [
@@ -646,112 +730,79 @@ class UnplannedCalibrationManagementReport
 
     }
 
-    /* grid column label */
-
+    /* Format grid column labels */
     private static function formatGridColumnLabel($key, $gridName = null, $storedLabel = null)
-
     {
-
         $lowerKey = strtolower((string) $key);
 
         if ($gridName === 'calibrationResults') {
-
             $labels = [
-
                 'masterinstrumentreadings' => 'Master Instrument Readings in',
-
-                'masterinstrumentreadings1' => 'Master Instrument Readings 1',
-
-                'masterinstrumentreadings2' => 'Master Instrument Readings 2',
-
+                'masterinstrumentreadings1' => 'Symbol 1',
+                'masterinstrumentreadings2' => 'Symbol 2',
                 'unitundercalibrationreading' => 'Unit Under Calibration Readings in',
-
-                'unitundercalibrationreading1' => 'Unit Under Calibration Readings 1',
-
-                'unitundercalibrationreading2' => 'Unit Under Calibration Readings 2',
-
+                'unitundercalibrationreading1' => 'Symbol 1',
+                'unitundercalibrationreading2' => 'Symbol 2',
                 'errorin' => 'Error in',
-
+                'errorin1' => 'Error in 1',
+                'errorin2' => 'Error in 2',
                 'error' => 'Error',
-
             ];
 
             if (isset($labels[$lowerKey])) {
-
                 return $labels[$lowerKey];
-
             }
 
             if (preg_match('/^reading(\d+)$/i', $key, $matches)) {
-
                 return 'Reading ' . $matches[1];
-
             }
 
             if (preg_match('/^result(\d+)$/i', $key, $matches)) {
-
                 return 'Result ' . $matches[1];
-
             }
 
+            if (preg_match('/^errorin(\d+)$/i', $key, $matches)) {
+                return 'Error in ' . $matches[1];
+            }
         }
 
-        if ($gridName === 'masterInstrumentsDetails' || $gridName === 'testResults') {
-
+        if (in_array($gridName, ['masterInstrumentsDetails', 'testResults'], true)) {
             $labels = [
-
                 'name' => 'Name',
-
                 'idno' => 'ID No.',
-
                 'accuracy' => 'Accuracy',
-
                 'accuracy1' => 'Accuracy 1',
-
                 'accuracy2' => 'Accuracy 2',
-
                 'range' => 'Range',
-
                 'range1' => 'Range 1',
-
                 'range2' => 'Range 2',
-
                 'calibrationdonedate' => 'Calibration Done Date',
-
-                'calibrationnewduedate' => 'Calibration New Due Date',
-
+                'calibrationnextduedate' => 'Calibration Next Due Date',
+                'calibrationnewduedate' => 'Calibration Next Due Date',
                 'parameter' => 'Parameter',
-
                 'result' => 'Result',
-
                 'error' => 'Error',
-
             ];
 
             if (isset($labels[$lowerKey])) {
-
                 return $labels[$lowerKey];
-
             }
-
         }
 
-        /* prefer actual stored UI label when it is meaningful */
-
-        if ($storedLabel !== null && trim((string) $storedLabel) !== '' && strtolower(trim((string) $storedLabel)) !== strtolower((string) $key)) {
-
+        if (
+            $storedLabel !== null &&
+            trim((string) $storedLabel) !== '' &&
+            strtolower(trim((string) $storedLabel)) !== $lowerKey
+        ) {
             return $storedLabel;
-
         }
 
         return self::formatFieldLabel($key);
-
     }
 
     /* attachments by field */
 
     private static function getAttachmentsByField($attachments, $attachmentField)
-
     {
 
         if (!is_array($attachments)) {
@@ -803,7 +854,6 @@ class UnplannedCalibrationManagementReport
     /* process field value */
 
     private static function getProcessFieldValue($fields, $key)
-
     {
 
         return $fields[$key]['value'] ?? null;
@@ -813,7 +863,6 @@ class UnplannedCalibrationManagementReport
     /* get fields by keys */
 
     private static function getFieldsByKeys($fields, array $keys)
-
     {
 
         $result = [];
@@ -835,7 +884,6 @@ class UnplannedCalibrationManagementReport
     /* prepare report fields */
 
     private static function prepareReportFields($fields)
-
     {
 
         $result = [];
@@ -925,7 +973,6 @@ class UnplannedCalibrationManagementReport
     /* safe report date */
 
     private static function formatReportDate($date, $format = 'd-m-Y H:i')
-
     {
 
         if ($date === null || $date === '') {
@@ -946,13 +993,17 @@ class UnplannedCalibrationManagementReport
 
         $formats = [
 
-            'd/m/Y H:i', 'd/m/Y H:i:s',
+            'd/m/Y H:i',
+            'd/m/Y H:i:s',
 
-            'd-m-Y H:i', 'd-m-Y H:i:s',
+            'd-m-Y H:i',
+            'd-m-Y H:i:s',
 
-            'Y-m-d H:i', 'Y-m-d H:i:s',
+            'Y-m-d H:i',
+            'Y-m-d H:i:s',
 
-            'Y-m-d\TH:i', 'Y-m-d\TH:i:s',
+            'Y-m-d\TH:i',
+            'Y-m-d\TH:i:s',
 
         ];
 
@@ -987,7 +1038,6 @@ class UnplannedCalibrationManagementReport
     /* format field label */
 
     private static function formatFieldLabel($key)
-
     {
 
         $key = str_replace(['\_', '-'], ' ', (string) $key);

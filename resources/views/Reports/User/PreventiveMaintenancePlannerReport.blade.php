@@ -498,9 +498,6 @@
                         <th style="width: 5%;">Sr. No.</th>
                         <th style="width: 17%;">Signed By</th>
                         <th style="width: 18%;">Activity</th>
-                        <th style="width: 15%;">From Stage</th>
-                        <th style="width: 15%;">To Stage</th>
-                        <th style="width: 18%;">Comment</th>
                         <th style="width: 12%;">Date & Time</th>
                     </tr>
                 </thead>
@@ -512,9 +509,6 @@
                                 <span class="esign-status">{{ $esign['user_name'] ?? '-' }}</span>
                             </td>
                             <td>{{ $esign['activity_name'] ?? '-' }}</td>
-                            <td>{{ $esign['from_stage'] ?? '-' }}</td>
-                            <td>{{ $esign['to_stage'] ?? '-' }}</td>
-                            <td>{{ $esign['comment'] ?? '-' }}</td>
                             <td>{{ $esign['performed_at'] ?? '-' }}</td>
                         </tr>
                     @empty

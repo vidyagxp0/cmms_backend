@@ -28,6 +28,9 @@ class AddendumFieldInstrumentReportService
         'calibrationfrequencystartdate',
         'equipmentdbid',
         'isequipmentlocked',
+        'is_first_child_created',
+        'child_count',
+        'can_create_first_child',
     ];
 
     /* generate field instrument calibration addendum report */
@@ -125,9 +128,6 @@ class AddendumFieldInstrumentReportService
                 ->map(fn ($item) => [
                     'user_name' => $item->performedBy?->username ?? '-',
                     'activity_name' => $item->activity?->name ?? '-',
-                    'from_stage' => $item->stage?->name ?? '-',
-                    'to_stage' => $item->targetStage?->name ?? '-',
-                    'comment' => $item->comment ?: '-',
                     'performed_at' => $item->performed_at
                         ? Carbon::parse($item->performed_at)->format('d-m-Y H:i:s')
                         : '-',

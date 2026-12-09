@@ -1,9 +1,9 @@
 <?php
-
 namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
 use App\Helpers\PdfHelper;
+use App\Models\Department;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -11,6 +11,7 @@ use Carbon\Carbon;
 
 class UnplannedCalibrationReportService
 {
+    /* Generate unplanned calibration planner report */
     public static function generateReport($id)
     {
         try {
@@ -22,29 +23,15 @@ class UnplannedCalibrationReportService
                 'gridRecords'
             ])->findOrFail($id);
 
-            $processData = $record->process_data;
-
-            if (is_string($processData)) {
-                $processData = json_decode($processData, true);
-            }
-
-            if (!is_array($processData)) {
-                $processData = [];
-            }
-
+            /* Prepare process fields */
+            $processData = self::normalizeData($record->process_data);
             $processFields = [];
 
             foreach ($processData as $field) {
-                if (!is_array($field)) {
+                if (!is_array($field) || empty($field['key'])) {
                     continue;
                 }
-
-                $key = $field['key'] ?? null;
-
-                if (!$key) {
-                    continue;
-                }
-
+                $key = $field['key'];
                 $processFields[$key] = [
                     'key' => $key,
                     'label' => $field['label'] ?? self::formatFieldLabel($key),
@@ -52,135 +39,135 @@ class UnplannedCalibrationReportService
                 ];
             }
 
-            $recordAttachments = $record->attachments;
-
-            if (is_string($recordAttachments)) {
-                $recordAttachments = json_decode($recordAttachments, true);
-            }
-
-            if (!is_array($recordAttachments)) {
-                $recordAttachments = [];
-            }
+            /* Prepare record attachments */
+            $recordAttachments = self::normalizeData($record->attachments);
 
             foreach ($processFields as $key => &$field) {
-                if ($key === 'attachment' || str_contains($key, 'attachment')) {
-                    $field['value'] = self::getAttachmentsByField(
-                        $recordAttachments,
-                        $key
-                    );
+                if (str_contains(strtolower($key), 'attachment')) {
+                    $attachments = self::getAttachmentsByField($recordAttachments, $key);
+                    $field['value'] = !empty($attachments) ? $attachments : ($field['value'] ?? []);
+                }
+            }
+            unset($field);
+
+            /* Resolve selected departments */
+            foreach (['master_department', 'user_dept_selected_department'] as $key) {
+                $departmentId = self::getProcessFieldValue($processFields, $key);
+                if (is_numeric($departmentId)) {
+                    $processFields[$key]['value'] = Department::find($departmentId)?->name ?? $departmentId;
                 }
             }
 
-            unset($field);
+            /* Prepare document information */
+            $recordNumber = self::getProcessFieldValue($processFields, 'recordNumber');
+            $documentNumber = self::getProcessFieldValue($processFields, 'documentNumber');
+            $documentType = self::getProcessFieldValue($processFields, 'documentType');
+            $siteLocationCode = self::getProcessFieldValue($processFields, 'siteLocationCode');
+            $initiationDate = self::getProcessFieldValue($processFields, 'dateOfInitiation') ?? $record->initiation_date;
 
-            $recordNumber = self::getProcessFieldValue(
-                $processFields,
-                'recordNumber'
-            );
-
-            $documentNumber = self::getProcessFieldValue(
-                $processFields,
-                'documentNumber'
-            );
-
-            $documentType = self::getProcessFieldValue(
-                $processFields,
-                'documentType'
-            );
-
-            $siteLocationCode = self::getProcessFieldValue(
-                $processFields,
-                'siteLocationCode'
-            );
-
-            $calibrationFields = self::getFieldsByKeys(
-                $processFields,
-                [
-                    'year',
-                    'block',
-                    'area',
-                    'comment',
-                    'attachment',
-                ]
-            );
-
-            $hodReviewFields = self::getFieldsByKeys(
-                $processFields,
-                [
-                    'hod_review_comments',
-                    'hod_review_attachment',
-                ]
-            );
-
-            $userDepartmentFields = self::getFieldsByKeys(
-                $processFields,
-                [
-                    'user_dept_review_comments',
-                    'user_dept_review_attachment',
-                ]
-            );
-
-            $qaApprovalFields = self::getFieldsByKeys(
-                $processFields,
-                [
-                    'qa_review_comments',
-                    'qa_review_attachment',
-                ]
-            );
-
+            /* Prepare general information */
             $generalFields = self::prepareReportFields([
                 [
+                    'key' => 'recordNumber',
                     'label' => 'Record Number',
                     'value' => $recordNumber,
                 ],
-                // [
-                //     'label' => 'Site / Location Code',
-                //     'value' => $siteLocationCode,
-                // ],
                 [
-                    'label' => 'Process',
-                    'value' => $record->process?->name,
-                ],
-                [
+                    'key' => 'initiator',
                     'label' => 'Initiator',
-                    'value' => $record->initiator?->name,
+                    'value' => self::getProcessFieldValue($processFields, 'initiator') ?? $record->initiator?->name,
                 ],
                 [
-                    'label' => 'Initiation Department',
-                    'value' => $record->department?->name,
-                ],
-                [
+                    'key' => 'dateOfInitiation',
                     'label' => 'Date of Initiation',
-                    'value' => $record->initiation_date
-                        ? Carbon::parse($record->initiation_date)->format('d-m-Y')
-                        : null,
+                    'value' => self::formatReportDate($initiationDate, 'd-M-Y H:i:s'),
                 ],
-                // [
-                //     'label' => 'Stage',
-                //     'value' => $record->stage?->name,
-                // ],
                 [
+                    'key' => 'short_description',
                     'label' => 'Short Description',
-                    'value' => $record->short_description,
+                    'value' => self::getProcessFieldValue($processFields, 'short_description') ?? $record->short_description,
                 ],
             ]);
 
-            $calibrationFields = self::prepareReportFields($calibrationFields);
-            $hodReviewFields = self::prepareReportFields($hodReviewFields);
-            $userDepartmentFields = self::prepareReportFields($userDepartmentFields);
-            $qaApprovalFields = self::prepareReportFields($qaApprovalFields);
+            /* Prepare calibration information */
+            $calibrationFields = self::prepareReportFields(
+                self::getFieldsByKeys($processFields, [
+                    'year',
+                    'block',
+                    'area',
+                    'instrumentType',
+                    'master_department',
+                ])
+            );
 
+            /* Prepare comments and attachments */
+            $commentsFields = self::prepareReportFields(
+                self::getFieldsByKeys($processFields, [
+                    'comment',
+                    'attachment',
+                ])
+            );
+
+            /* Prepare review information */
+            $hodReviewFields = self::prepareReportFields(
+                self::getFieldsByKeys($processFields, [
+                    'hod_review_comments',
+                    'hod_review_attachment',
+                ])
+            );
+
+            $userDepartmentFields = self::prepareReportFields(
+                self::getFieldsByKeys($processFields, [
+                    'user_dept_selected_department',
+                    'user_dept_review_comments',
+                    'user_dept_review_attachment',
+                ])
+            );
+
+            $qaReviewFields = self::prepareReportFields(
+                self::getFieldsByKeys($processFields, [
+                    'qa_review_comments',
+                    'qa_review_attachment',
+                ])
+            );
+
+            $cancellationFields = self::prepareReportFields(
+                self::getFieldsByKeys($processFields, [
+                    'cancellation_remark',
+                    'cancellation_attachment',
+                ])
+            );
+
+            /* Define calibration planner columns */
+            $gridColumns = [
+                'equipmentInstrumentName' => 'Instrument Name',
+                'equipmentInstrumentId' => 'Instrument ID No.',
+                'make' => 'Make',
+                'model' => 'Sr. No. / Model No.',
+                'location' => 'Location',
+                'leastCount' => 'Least Count',
+                'accuracy' => 'Accuracy',
+                'instrumentrange' => 'Instrument Range',
+                'operatingrange' => 'Operating Range',
+                'calibrationTestPoints' => 'Calibration Test Points',
+                'category' => 'Category',
+                'plannedDate' => 'Planned Date',
+                'calibrationDoneDate' => 'Calibration Done Date',
+                'remark' => 'Remarks',
+            ];
+
+            /* Prepare calibration planner grid */
             $gridRecords = [];
+            $dateColumns = [
+                'plannedDate',
+                'calibrationDoneDate',
+            ];
 
             foreach ($record->gridRecords ?? [] as $gridRecord) {
-                $gridData = $gridRecord->grid_data;
+                $gridData = self::normalizeData($gridRecord->grid_data);
 
-                if (is_string($gridData)) {
-                    $gridData = json_decode($gridData, true);
-                }
-
-                if (!is_array($gridData)) {
-                    continue;
+                if (isset($gridData['rows']) && is_array($gridData['rows'])) {
+                    $gridData = $gridData['rows'];
                 }
 
                 foreach ($gridData as $row) {
@@ -190,34 +177,25 @@ class UnplannedCalibrationReportService
 
                     $fields = [];
 
-                    foreach ($row as $key => $field) {
-                        if ($key === 'calibrationFrequencyStartDate') {
-                            continue;
-                        }
+                    foreach ($gridColumns as $key => $label) {
+                        $value = self::getGridFieldValue($row, $key);
 
-                        if ($key === 'monthlyCalibration') {
-                            $fields[$key] = [
-                                'label' => 'Monthly Calibration',
-                                'value' => is_array($field) ? $field : [],
-                            ];
-
-                            continue;
+                        if (in_array($key, $dateColumns, true)) {
+                            $value = self::formatReportDate($value, 'd/m/Y');
                         }
 
                         $fields[$key] = [
-                            'label' => self::getGridFieldLabel($key),
-                            'value' => is_array($field)
-                                ? ($field['value'] ?? null)
-                                : $field,
+                            'key' => $key,
+                            'label' => $label,
+                            'value' => $value !== null && $value !== '' ? $value : '-',
                         ];
                     }
 
-                    if (!empty($fields)) {
-                        $gridRecords[] = $fields;
-                    }
+                    $gridRecords[] = $fields;
                 }
             }
 
+            /* Prepare electronic signature history */
             $esignHistory = RecordActivityHistory::with([
                 'performedBy:id,username',
                 'activity:id,name',
@@ -227,24 +205,64 @@ class UnplannedCalibrationReportService
                 ->where('process_record_id', $record->id)
                 ->orderBy('performed_at')
                 ->get()
-                ->map(fn ($item) => [
+                ->map(fn($item) => [
                     'user_name' => $item->performedBy?->username ?? '-',
                     'activity_name' => $item->activity?->name ?? '-',
-                    'from_stage' => $item->stage?->name ?? '-',
-                    'to_stage' => $item->targetStage?->name ?? '-',
-                    'comment' => $item->comment ?: '-',
                     'performed_at' => $item->performed_at
                         ? Carbon::parse($item->performed_at)->format('d-m-Y H:i:s')
                         : '-',
                 ])
                 ->toArray();
 
+            /* Prepare report sections */
+            $tabs = [
+                [
+                    'tab_title' => 'General Information',
+                    'sections' => [
+                        [
+                            'title' => 'General Information',
+                            'fields' => $generalFields,
+                        ],
+                        [
+                            'title' => 'Unplanned Calibration Information',
+                            'fields' => $calibrationFields,
+                        ],
+                    ],
+                ],
+            ];
+
+            /* Include completed review sections */
+            $reviewSections = [
+                'HOD / Designee Review' => $hodReviewFields,
+                'User Department Review' => $userDepartmentFields,
+                'QA Approval Review' => $qaReviewFields,
+                'Cancellation Details' => $cancellationFields,
+            ];
+
+            foreach ($reviewSections as $title => $fields) {
+                if (!self::hasReportValues($fields)) {
+                    continue;
+                }
+
+                $tabs[] = [
+                    'tab_title' => $title,
+                    'sections' => [
+                        [
+                            'title' => $title,
+                            'fields' => $fields,
+                        ],
+                    ],
+                ];
+            }
+
+            /* Prepare report data */
             $data = [
                 'header' => [
                     'company_name' => 'SHILPA MEDICARE LIMITED',
-                    'report_title' => "Unplanned Calibration",
+                    'report_title' => $record->process?->name ?? 'Unplanned Calibration Planner',
+                    'document_number' => $documentNumber ?? '-',
+                    'document_type' => $documentType ?? '-',
                 ],
-
                 'record' => [
                     'record_id' => $record->id,
                     'document_number' => $documentNumber,
@@ -256,57 +274,13 @@ class UnplannedCalibrationReportService
                     'department' => $record->department?->name,
                     'initiator' => $record->initiator?->name,
                     'short_description' => $record->short_description,
-                    'initiation_date' => $record->initiation_date
-                        ? Carbon::parse($record->initiation_date)->format('d-m-Y')
-                        : null,
+                    'initiation_date' => self::formatReportDate($initiationDate, 'd-M-Y H:i:s'),
                 ],
-
-                'tabs' => [
-                    [
-                        'tab_title' => 'General Information',
-                        'sections' => [
-                            [
-                                'title' => 'PROCESS RECORD DETAILS',
-                                'fields' => $generalFields,
-                            ],
-                            [
-                                'title' => 'CALIBRATION INFORMATION',
-                                'fields' => $calibrationFields,
-                            ],
-                        ],
-                    ],
-                    [
-                        'tab_title' => 'HOD / DESIGNEE REVIEW',
-                        'sections' => [
-                            [
-                                'title' => 'HOD / DESIGNEE REVIEW',
-                                'fields' => $hodReviewFields,
-                            ],
-                        ],
-                    ],
-                    [
-                        'tab_title' => 'USER DEPARTMENT REVIEW',
-                        'sections' => [
-                            [
-                                'title' => 'USER DEPARTMENT REVIEW',
-                                'fields' => $userDepartmentFields,
-                            ],
-                        ],
-                    ],
-                    [
-                        'tab_title' => 'QA APPROVAL REVIEW',
-                        'sections' => [
-                            [
-                                'title' => 'QA APPROVAL REVIEW',
-                                'fields' => $qaApprovalFields,
-                            ],
-                        ],
-                    ],
-                ],
-
+                'tabs' => $tabs,
+                'grid_columns' => $gridColumns,
                 'grid_records' => $gridRecords,
+                'comments_fields' => $commentsFields,
                 'esign_history' => $esignHistory,
-
                 'footer' => [
                     'generated_by' => auth()->user()?->name ?? '-',
                     'generated_at' => now()->format('d-m-Y H:i:s'),
@@ -326,34 +300,34 @@ class UnplannedCalibrationReportService
                     'master' => false,
                 ],
                 static function () use ($data, $record) {
-                    $pdf = Pdf::loadView(
-                        'Reports.User.UnplannedCalibrationReport',
-                        $data
-                    );
-
+                    $pdf = Pdf::loadView('Reports.User.UnplannedCalibrationReport', $data);
                     $pdf->setPaper('a4', 'landscape');
-
-                    return $pdf->stream(
-                        'calibration-planner-' . $record->id . '.pdf'
-                    );
+                    return $pdf->stream('calibration-planner-' . $record->id . '.pdf');
                 }
             );
         } catch (\Throwable $e) {
             report($e);
-
-            return ResponseHelper::error(
-                'Failed to generate process report.',
-                500
-            );
+            return ResponseHelper::error('Failed to generate process report.', 500);
         }
     }
 
-    private static function getAttachmentsByField($attachments, $attachmentField)
+    /* Normalize JSON data */
+    private static function normalizeData($data)
     {
-        if (!is_array($attachments)) {
-            return [];
+        if (is_string($data)) {
+            $data = json_decode($data, true);
         }
 
+        if ($data instanceof \Illuminate\Support\Collection) {
+            $data = $data->toArray();
+        }
+
+        return is_array($data) ? $data : [];
+    }
+
+    /* Get attachments by field */
+    private static function getAttachmentsByField($attachments, $attachmentField)
+    {
         $result = [];
 
         foreach ($attachments as $attachment) {
@@ -367,9 +341,7 @@ class UnplannedCalibrationReportService
 
             $result[] = [
                 'attachment_field' => $attachmentField,
-                'name' => $attachment['name']
-                    ?? $attachment['file_name']
-                    ?? 'Attachment',
+                'name' => $attachment['name'] ?? $attachment['file_name'] ?? 'Attachment',
                 'file_name' => $attachment['file_name'] ?? null,
                 'path' => $attachment['path'] ?? null,
                 'url' => $attachment['url'] ?? null,
@@ -381,46 +353,31 @@ class UnplannedCalibrationReportService
         return $result;
     }
 
-    private static function getGridFieldLabel($key)
-    {
-        $labels = [
-            'equipmentInstrumentName' => 'Instrument Name',
-            'equipmentInstrumentId' => 'Instrument ID No.',
-            'equipmentName' => 'Equipment Name',
-            'instrumentName' => 'Instrument Name',
-            'instrumentId' => 'Instrument ID No.',
-            'department' => 'Department',
-            'location' => 'Location',
-            'make' => 'Make',
-            'model' => 'Sr. No. / Model No.',
-            'modelNo' => 'Sr. No. / Model No.',
-            'instrumentrange' => 'Instrument Range',
-            'instrumentRange' => 'Instrument Range',
-            'operatingrange' => 'Operating Range',
-            'operatingRange' => 'Operating Range',
-            'leastCount' => 'Least Count',
-            'accuracy' => 'Accuracy',
-            'calibrationFrequency' => 'Calibration Frequency',
-            'previousCalibrationDate' => 'Previous Calibration Date',
-            'nextCalibrationDate' => 'Next Calibration Date',
-            'calibrationNextDueDate' => 'Planned Date',
-            'calibrationDoneDate' => 'Calibration Done On',
-            'plannedDate' => 'Planned Date',
-            'remark' => 'Remarks',
-            'monthlyCalibration' => 'Monthly Calibration',
-            'calibrationTestPoints' => 'Calibration Test Points',
-            'calibrationTestPoint' => 'Calibration Test Points',
-            'category' => 'Category',
-        ];
-
-        return $labels[$key] ?? self::formatFieldLabel($key);
-    }
-
+    /* Get process field value */
     private static function getProcessFieldValue($fields, $key)
     {
         return $fields[$key]['value'] ?? null;
     }
 
+    /* Get grid field value */
+    private static function getGridFieldValue($row, $key)
+    {
+        $value = $row[$key] ?? null;
+
+        while (is_array($value) && array_key_exists('value', $value)) {
+            $value = $value['value'];
+        }
+
+        if (is_array($value)) {
+            return $value['name'] ?? (!empty($value)
+                ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                : null);
+        }
+
+        return $value;
+    }
+
+    /* Get fields by keys */
     private static function getFieldsByKeys($fields, array $keys)
     {
         $result = [];
@@ -434,6 +391,7 @@ class UnplannedCalibrationReportService
         return $result;
     }
 
+    /* Prepare report fields */
     private static function prepareReportFields($fields)
     {
         $result = [];
@@ -443,36 +401,15 @@ class UnplannedCalibrationReportService
                 continue;
             }
 
-            $value = $field['value'] ?? null;
             $key = $field['key'] ?? '';
+            $value = $field['value'] ?? null;
 
-            if ($key === 'attachment' || str_contains($key, 'attachment')) {
-                if (is_array($value)) {
-                    $names = [];
-
-                    foreach ($value as $attachment) {
-                        if (is_array($attachment)) {
-                            $names[] = $attachment['name']
-                                ?? $attachment['file_name']
-                                ?? 'Attachment';
-                        }
-                    }
-
-                    $value = count($names) ? implode(', ', $names) : '-';
-                } else {
-                    $value = '-';
-                }
+            if (str_contains(strtolower($key), 'attachment')) {
+                $value = is_array($value) && !empty($value) ? $value : '-';
             } elseif (is_array($value)) {
-                if (isset($value['name'])) {
-                    $value = $value['name'];
-                } elseif (empty($value)) {
-                    $value = '-';
-                } else {
-                    $value = json_encode(
-                        $value,
-                        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
-                    );
-                }
+                $value = $value['name'] ?? (!empty($value)
+                    ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+                    : '-');
             }
 
             if ($value === null || $value === '') {
@@ -489,11 +426,68 @@ class UnplannedCalibrationReportService
         return $result;
     }
 
+    /* Check whether report section contains values */
+    private static function hasReportValues($fields)
+    {
+        foreach ($fields as $field) {
+            $value = $field['value'] ?? null;
+
+            if ($value !== null && $value !== '' && $value !== '-' && $value !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /* Format report dates */
+    private static function formatReportDate($date, $format = 'd/m/Y')
+    {
+        if ($date === null || $date === '') {
+            return null;
+        }
+
+        if ($date instanceof \DateTimeInterface) {
+            return $date->format($format);
+        }
+
+        $date = trim((string) $date);
+
+        $formats = [
+            'Y-m-d',
+            'Y-m-d H:i:s',
+            'd/m/Y',
+            'd/m/Y H:i:s',
+            'd-m-Y',
+            'd-m-Y H:i:s',
+            'd-M-Y',
+            'd-M-Y H:i:s',
+        ];
+
+        foreach ($formats as $inputFormat) {
+            try {
+                $parsedDate = Carbon::createFromFormat('!' . $inputFormat, $date);
+
+                if ($parsedDate && $parsedDate->format($inputFormat) === $date) {
+                    return $parsedDate->format($format);
+                }
+            } catch (\Throwable $e) {
+                continue;
+            }
+        }
+
+        try {
+            return Carbon::parse($date)->format($format);
+        } catch (\Throwable $e) {
+            return $date;
+        }
+    }
+
+    /* Format field label */
     private static function formatFieldLabel($key)
     {
-        $key = str_replace(['_', '-'], ' ', $key);
-        $key = str_replace('/', ' / ', $key);
-
+        $key = str_replace(['_', '-'], ' ', (string) $key);
+        $key = preg_replace('/([a-z])([A-Z])/', '$1 $2', $key);
         return ucwords(strtolower(trim($key)));
     }
 }

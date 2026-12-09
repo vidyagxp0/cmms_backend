@@ -2,6 +2,7 @@
 
 namespace App\Services\User\CalibrationPlanner;
 
+use App\Helpers\CalibrationDateHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\GridRecord;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Carbon\Carbon;
 
 class CalibrationManagementService
 {
@@ -48,8 +50,8 @@ class CalibrationManagementService
             /* Normalize process data before creation */
             $processData = self::normalizeCalibrationDateFields(
                 is_array($request->process_data)
-                    ? $request->process_data
-                    : []
+                ? $request->process_data
+                : []
             );
 
             unset($field);
@@ -163,13 +165,8 @@ class CalibrationManagementService
             ])->findOrFail($id);
 
             /* QA verification date from history */
-            $qaVerifiedAt = RecordActivityHistory::where(
-                'process_record_id',
-                $processRecord->id
-            )
-                ->whereHas('activity', function ($query) {
-                    $query->where('name', 'QA Verification Complete');
-                })
+            $qaVerifiedAt = RecordActivityHistory::where('process_record_id', $processRecord->id)
+                ->where('activity_id', 13)
                 ->latest('performed_at')
                 ->value('performed_at');
 
@@ -254,7 +251,7 @@ class CalibrationManagementService
 
             if ($groups !== $original) {
                 DB::table('grid_records')->where('id', $gridRecord->id)->update([
-                    'grid_data'  => json_encode($groups, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'grid_data' => json_encode($groups, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'updated_at' => now(),
                 ]);
             }
@@ -340,8 +337,8 @@ class CalibrationManagementService
             /* Normalize incoming process data */
             $requestProcessData = self::normalizeCalibrationDateFields(
                 is_array($request->process_data)
-                    ? $request->process_data
-                    : []
+                ? $request->process_data
+                : []
             );
 
             $hasShortDescriptionInProcessData =
@@ -432,8 +429,8 @@ class CalibrationManagementService
                 /* Normalize existing process data before comparison */
                 $oldProcessData = self::normalizeCalibrationDateFields(
                     is_array($processRecord->process_data)
-                        ? $processRecord->process_data
-                        : []
+                    ? $processRecord->process_data
+                    : []
                 );
 
                 $newProcessData = self::preserveExistingAttachmentValues(
@@ -951,11 +948,11 @@ class CalibrationManagementService
         }
 
         $known = [
-            'calibrationResults'       => 'Calibration Results',
+            'calibrationResults' => 'Calibration Results',
             'masterInstrumentsDetails' => 'Master Instruments Details',
-            'masterInstruments'        => 'Master Instruments Details',
-            'instrumentDetails'        => 'Instrument Details',
-            'testResults'              => 'Test Results',
+            'masterInstruments' => 'Master Instruments Details',
+            'instrumentDetails' => 'Instrument Details',
+            'testResults' => 'Test Results',
         ];
 
         if (isset($known[$name])) {
@@ -1013,14 +1010,14 @@ class CalibrationManagementService
 
         $oldGrids = self::indexGridsByName(
             $isMultiGrid
-                ? $oldData
-                : [['name' => null, 'rows' => $oldData]]
+            ? $oldData
+            : [['name' => null, 'rows' => $oldData]]
         );
 
         $newGrids = self::indexGridsByName(
             $isMultiGrid
-                ? $newData
-                : [['name' => null, 'rows' => $newData]]
+            ? $newData
+            : [['name' => null, 'rows' => $newData]]
         );
 
         $allGridKeys = array_values(array_unique(array_merge(
@@ -1039,8 +1036,8 @@ class CalibrationManagementService
             $gridLabel = self::formatGridTitle(
                 $gridName,
                 $newGrid['label']
-                    ?? $oldGrid['label']
-                    ?? null
+                ?? $oldGrid['label']
+                ?? null
             );
 
             $oldRows = isset($oldGrid['rows']) && is_array($oldGrid['rows'])
@@ -1220,9 +1217,12 @@ class CalibrationManagementService
 
     private static function isEmptyValue($value): bool
     {
-        if ($value === null) return true;
-        if (is_string($value)) return trim($value) === '';
-        if (is_array($value)) return empty($value);
+        if ($value === null)
+            return true;
+        if (is_string($value))
+            return trim($value) === '';
+        if (is_array($value))
+            return empty($value);
 
         return false;
     }
@@ -1265,16 +1265,18 @@ class CalibrationManagementService
 
         /* Row represented as label => {Key,Label,Value}. */
         foreach ($row as $fieldKey => $field) {
-            if (in_array($fieldKey, [
-                'id',
-                '_rowId',
-                'row_id',
-                'grid_record_id',
-                'process_record_id',
-                'created_at',
-                'updated_at',
-                'rows',
-            ], true)) {
+            if (
+                in_array($fieldKey, [
+                    'id',
+                    '_rowId',
+                    'row_id',
+                    'grid_record_id',
+                    'process_record_id',
+                    'created_at',
+                    'updated_at',
+                    'rows',
+                ], true)
+            ) {
                 continue;
             }
 
@@ -1492,7 +1494,9 @@ class CalibrationManagementService
                 );
             }
 
-            /* record activity code */
+            /* Record activity history */
+            $performedAt = now();
+
             RecordActivityHistory::create([
                 'process_record_id' => $processRecord->id,
                 'activity_id' => $activity->id,
@@ -1500,7 +1504,7 @@ class CalibrationManagementService
                 'stage_id' => $currentStage->id,
                 'target_stage' => $targetStage->id,
                 'comment' => $request->comment,
-                'performed_at' => now(),
+                'performed_at' => $performedAt,
             ]);
 
             /* update current stage */
@@ -1531,6 +1535,14 @@ class CalibrationManagementService
                 $newValue,
                 ProcessRecord::class
             );
+
+            /* Update calibration done date on QA verification */
+            if ((int) $activity->id === 13) {
+                CalibrationDateHelper::updateCalibrationDoneDate(
+                    $processRecord->id,
+                    $performedAt->copy()->timezone('Asia/Kolkata')->toDateString()
+                );
+            }
 
             DB::commit();
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\User\UnplannedCalibrationManagement;
 
+use App\Helpers\CalibrationDateHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
@@ -158,13 +159,8 @@ class UnplannedCalibrationManagementService
             ])->findOrFail($id);
 
             /* get data from record activity history for QA verification */
-            $qaVerifiedAt = RecordActivityHistory::where(
-                'process_record_id',
-                $processRecord->id
-            )
-                ->whereHas('activity', function ($query) {
-                    $query->where('name', 'QA Verification Complete');
-                })
+            $qaVerifiedAt = RecordActivityHistory::where('process_record_id', $processRecord->id)
+                ->where('activity_id', 35)
                 ->latest('performed_at')
                 ->value('performed_at');
 
@@ -1369,7 +1365,9 @@ class UnplannedCalibrationManagementService
                 );
             }
 
-            /* record activity code */
+            /* Record activity history */
+            $performedAt = now();
+
             RecordActivityHistory::create([
                 'process_record_id' => $processRecord->id,
                 'activity_id' => $activity->id,
@@ -1377,7 +1375,7 @@ class UnplannedCalibrationManagementService
                 'stage_id' => $currentStage->id,
                 'target_stage' => $targetStage->id,
                 'comment' => $request->comment,
-                'performed_at' => now(),
+                'performed_at' => $performedAt,
             ]);
 
             /* update current stage */
@@ -1408,6 +1406,14 @@ class UnplannedCalibrationManagementService
                 $newValue,
                 ProcessRecord::class
             );
+
+            /* Update calibration done date on QA verification */
+            if ((int) $activity->id === 35) {
+                CalibrationDateHelper::updateCalibrationDoneDate(
+                    $processRecord->id,
+                    $performedAt->copy()->timezone('Asia/Kolkata')->toDateString()
+                );
+            }
 
             DB::commit();
 
