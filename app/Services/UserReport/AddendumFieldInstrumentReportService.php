@@ -49,9 +49,9 @@ class AddendumFieldInstrumentReportService
 
             $systemFields = self::prepareReportFields([
                 ['key' => 'recordNumber', 'label' => 'Record Number', 'value' => self::getProcessFieldValue($processFields, 'recordNumber')],
+                ['key' => 'process', 'label' => 'Process', 'value' => $record->process?->name],
                 ['key' => 'initiator', 'label' => 'Initiator', 'value' => $record->initiator?->name ?? self::getProcessFieldValue($processFields, 'initiator')],
                 ['key' => 'dateOfInitiation', 'label' => 'Date of Initiation', 'value' => $initiationDate],
-                ['key' => 'initiationDepartment', 'label' => 'Initiation Department', 'value' => $record->department?->name ?? self::getProcessFieldValue($processFields, 'initiationDepartment')],
                 ['key' => 'short_description', 'label' => 'Short Description', 'value' => $record->short_description ?: self::getProcessFieldValue($processFields, 'short_description')],
             ]);
 

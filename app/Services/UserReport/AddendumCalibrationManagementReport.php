@@ -54,12 +54,31 @@ class AddendumCalibrationManagementReport
                 }
             }
             unset($field);
+
+            /* Prepare grid data (first: the instrument details need the grid's done date) */
+            $gridResult = self::prepareGridData($record->gridRecords ?? []);
+            $grids = $gridResult['grids'];
+            $monthlyCalibration = $gridResult['monthlyCalibration'];
+
+            /* Previous Calibration Date is shown as Calibration Done Date, taken from the master instruments grid */
+            if (!empty($gridResult['calibrationDoneDate'])) {
+                $processFields['previousCalibrationDate'] = [
+                    'key' => 'previousCalibrationDate',
+                    'label' => 'Calibration Done Date',
+                    'value' => $gridResult['calibrationDoneDate'],
+                ];
+            } elseif (isset($processFields['previousCalibrationDate'])) {
+                $processFields['previousCalibrationDate']['label'] = 'Calibration Done Date';
+            }
+
             /* Prepare system information */
             $recordNumber = self::getProcessFieldValue($processFields, 'recordNumber');
             $siteLocationCode = self::getProcessFieldValue($processFields, 'siteLocationCode');
-            $systemInformation = self::prepareReportFields(self::getFieldsByKeys($processFields, [
-                'recordNumber', 'siteLocationCode', 'initiator', 'dateOfInitiation', 'shortDescription',
-            ]));
+            $systemInformation = self::prepareReportFields(array_merge(
+                self::getFieldsByKeys($processFields, ['recordNumber']),
+                [['key' => 'process', 'label' => 'Process', 'value' => $record->process?->name]],
+                self::getFieldsByKeys($processFields, ['siteLocationCode', 'initiator', 'dateOfInitiation', 'shortDescription'])
+            ));
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
                 'instrumentName', 'instrumentId', 'location', 'make', 'model', 'instrumentRange',
                 'leastCount', 'accuracy', 'calibrationTestPoints', 'operatingRange',
@@ -71,10 +90,6 @@ class AddendumCalibrationManagementReport
                 self::prepareReviewRow($processFields, 'implementorComments', 'implementorAttachment', 'HOD / Designee Comments', 'HOD / Designee Attachment'),
                 self::prepareReviewRow($processFields, 'qaReviewComments', 'qaReviewAttachment', 'QA Review Comments', 'QA Review Attachment'),
             ];
-            /* Prepare grid data */
-            $gridResult = self::prepareGridData($record->gridRecords ?? []);
-            $grids = $gridResult['grids'];
-            $monthlyCalibration = $gridResult['monthlyCalibration'];
             $tabs = [
                 [
                     'tab_title' => 'General Information',
@@ -96,7 +111,7 @@ class AddendumCalibrationManagementReport
                     'user_name' => $item->performedBy?->username ?? '-',
                     'activity_name' => $item->activity?->name ?? '-',
                     'performed_at' => $item->performed_at
-                        ? Carbon::parse($item->performed_at)->format('d-m-Y H:i:s')
+                        ? Carbon::parse($item->performed_at)->format('d/m/Y H:i:s')
                         : '-',
                 ])
                 ->toArray();
@@ -117,7 +132,7 @@ class AddendumCalibrationManagementReport
                     'department' => $record->department?->name,
                     'initiator' => $record->initiator?->name,
                     'short_description' => $record->short_description,
-                    'initiation_date' => self::formatReportDate($record->initiation_date, 'd-m-Y H:i'),
+                    'initiation_date' => self::formatReportDate($record->initiation_date),
                 ],
                 'tabs' => $tabs,
                 'commentsRow' => $commentsRow,
@@ -127,7 +142,7 @@ class AddendumCalibrationManagementReport
                 'monthlyCalibration' => $monthlyCalibration,
                 'footer' => [
                     'generated_by' => auth()->user()?->name,
-                    'generated_at' => now()->format('d-m-Y H:i:s'),
+                    'generated_at' => now()->format('d/m/Y H:i:s'),
                 ],
             ];
             /* Generate report using common PDF helper */
@@ -170,6 +185,7 @@ class AddendumCalibrationManagementReport
     {
         $grids = [];
         $monthlyCalibration = [];
+        $doneDates = [];
         foreach ($gridRecords as $gridRecord) {
             $gridData = $gridRecord->grid_data ?? null;
             if (is_string($gridData)) {
@@ -200,6 +216,13 @@ class AddendumCalibrationManagementReport
                     }
                     if (isset($row['monthlyCalibration']) && is_array($row['monthlyCalibration'])) {
                         $monthlyCalibration = $row['monthlyCalibration'];
+                    }
+                    /* collect the raw done date of the master instruments (before it is formatted) */
+                    if (in_array($gridName, ['masterInstrumentsDetails', 'testResults'], true)) {
+                        $done = self::getRowFieldValue(array_change_key_case($row, CASE_LOWER), 'calibrationdonedate');
+                        if ($done !== null && trim((string) $done) !== '') {
+                            $doneDates[] = trim((string) $done);
+                        }
                     }
                     $preparedRow = [];
                     foreach ($row as $key => $field) {
@@ -235,7 +258,9 @@ class AddendumCalibrationManagementReport
         }
         return [
             'grids' => $grids,
-            'monthlyCalibration' => $monthlyCalibration,
+            'monthlyCalibration' => self::formatMonthlyDates($monthlyCalibration),
+            /* latest done date among the master instruments (ISO dates sort correctly) */
+            'calibrationDoneDate' => $doneDates ? max($doneDates) : null,
         ];
     }
     /* Check whether a grid column contains data */
@@ -398,7 +423,7 @@ class AddendumCalibrationManagementReport
                 }
                 /* Format calibration dates */
                 if (in_array($lowerKey, ['calibrationdonedate', 'calibrationnextduedate', 'calibrationnewduedate'], true)) {
-                    $fieldValue = self::formatGridCalibrationDate($fieldValue);
+                    $fieldValue = self::formatReportDate($fieldValue);
                 }
                 $preparedRow[$key] = [
                     'key' => $key,
@@ -411,32 +436,6 @@ class AddendumCalibrationManagementReport
             }
         }
         return $result;
-    }
-    /* Format calibration grid dates */
-    private static function formatGridCalibrationDate($date)
-    {
-        if ($date === null || $date === '') {
-            return null;
-        }
-        if ($date instanceof \DateTimeInterface) {
-            return $date->format('d/m/Y');
-        }
-        $date = trim((string) $date);
-        $formats = [
-            'Y-m-d', 'd/m/Y', 'd-m-Y', 'Y-m-d H:i:s',
-            'Y-m-d\TH:i:s.u\Z', 'Y-m-d\TH:i:sP',
-        ];
-        foreach ($formats as $format) {
-            try {
-                $parsedDate = Carbon::createFromFormat('!' . $format, $date);
-                if ($parsedDate && $parsedDate->format($format) === $date) {
-                    return $parsedDate->format('d/m/Y');
-                }
-            } catch (\Exception $e) {
-                continue;
-            }
-        }
-        return $date;
     }
     /* Get grid title */
     private static function getGridTitle($gridName)
@@ -556,6 +555,10 @@ class AddendumCalibrationManagementReport
             }
             $value = $field['value'] ?? null;
             $key = $field['key'] ?? '';
+            /* date fields -> DD/MM/YYYY (+ time when present) */
+            if (stripos((string) $key, 'date') !== false) {
+                $value = self::formatReportDate($value);
+            }
             if (str_contains(strtolower($key), 'attachment')) {
                 if (!is_array($value) || empty($value)) {
                     $value = '-';
@@ -587,34 +590,57 @@ class AddendumCalibrationManagementReport
         }
         return $result;
     }
-    /* Format report date */
-    private static function formatReportDate($date, $format = 'd-m-Y H:i')
+    /* any date/datetime -> DD/MM/YYYY, plus HH:mm[:ss] when the value carries a time */
+    private static function formatReportDate($value)
     {
-        if ($date === null || $date === '') {
-            return null;
+        if ($value === null || $value === '') {
+            return $value;
         }
-        if ($date instanceof \DateTimeInterface) {
-            return $date->format($format);
+        if ($value instanceof \DateTimeInterface) {
+            $value = $value->format('Y-m-d H:i:s');
         }
-        $date = trim((string) $date);
-        $formats = [
-            'd/m/Y H:i', 'd/m/Y H:i:s',
-            'd-m-Y H:i', 'd-m-Y H:i:s',
-            'Y-m-d H:i', 'Y-m-d H:i:s',
-            'Y-m-d\TH:i', 'Y-m-d\TH:i:s',
-        ];
-        foreach ($formats as $inputFormat) {
-            try {
-                return Carbon::createFromFormat($inputFormat, $date)->format($format);
-            } catch (\Exception $e) {
+        if (!is_string($value)) {
+            return $value;
+        }
+        $text = trim($value);
+        $time = '(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?';
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})' . $time . '$/', $text, $m)) {
+            [$year, $month, $day] = [$m[1], $m[2], $m[3]];
+        } elseif (preg_match('/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})' . $time . '$/', $text, $m)) {
+            [$day, $month, $year] = [$m[1], $m[2], $m[3]];
+        } elseif (preg_match('/^(\d{1,2})-([A-Za-z]{3})-(\d{4})' . $time . '$/', $text, $m)) {
+            [$day, $year] = [$m[1], $m[3]];
+            $month = Carbon::parse('1 ' . $m[2] . ' 2000')->month;
+        } else {
+            return $value;
+        }
+        if (!checkdate((int) $month, (int) $day, (int) $year)) {
+            return $value;
+        }
+        $result = sprintf('%02d/%02d/%04d', $day, $month, $year);
+        $hour = $m[4] ?? null;
+        $minute = $m[5] ?? null;
+        $second = $m[6] ?? null;
+        $hasTime = $hour !== null && ((int) $hour + (int) $minute + (int) ($second ?? 0)) > 0;
+        if ($hasTime) {
+            $result .= ' ' . $hour . ':' . $minute . ($second !== null ? ':' . $second : '');
+        }
+        return $result;
+    }
+    /* month map of {schedulerDate, calibrationDate} -> formatted */
+    private static function formatMonthlyDates(array $months): array
+    {
+        foreach ($months as $month => $data) {
+            if (!is_array($data)) {
                 continue;
             }
+            foreach (['schedulerDate', 'calibrationDate'] as $key) {
+                if (isset($data[$key])) {
+                    $months[$month][$key] = self::formatReportDate($data[$key]);
+                }
+            }
         }
-        try {
-            return Carbon::parse($date)->format($format);
-        } catch (\Exception $e) {
-            return $date;
-        }
+        return $months;
     }
     /* Format field label */
     private static function formatFieldLabel($key)

@@ -78,10 +78,13 @@ class CalibrationManagementReportService
             }
 
             /* general information */
-            $systemInformation = self::prepareReportFields(self::getFieldsByKeys($processFields, [
-                'recordNumber', 'siteLocationCode', 'initiator', 'dateOfInitiation',
-                'initiationDepartment', 'shortDescription',
-            ]));
+            $systemInformation = self::prepareReportFields(array_merge(
+                self::getFieldsByKeys($processFields, ['recordNumber']),
+                [['key' => 'process', 'label' => 'Process', 'value' => $record->process?->name]],
+                self::getFieldsByKeys($processFields, [
+                    'initiator', 'dateOfInitiation', 'shortDescription',
+                ])
+            ));
 
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
                 'previousCalibrationDate', 'nextCalibrationDate', 'instrumentName', 'instrumentId', 'make',
