@@ -20,6 +20,7 @@ use App\Models\GridRecord;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use App\Models\ChecklistRecord;
+use App\Helpers\PlannerExecutionHelper;
 
 class PreventiveMaintenanceService
 {
@@ -1203,6 +1204,11 @@ class PreventiveMaintenanceService
             /* update current stage */
             $processRecord->stage_id = $targetStage->id;
             $processRecord->save();
+
+            /* Update parent planner executed date */
+            if ((int) $activity->id === 55) {
+                PlannerExecutionHelper::updateExecutedDate($processRecord);
+            }
 
             /* audit code */
             $oldValue = [

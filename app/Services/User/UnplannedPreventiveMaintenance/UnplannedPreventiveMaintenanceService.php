@@ -2,6 +2,7 @@
 
 namespace App\Services\User\UnplannedPreventiveMaintenance;
 
+use App\Helpers\PlannerExecutionHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
@@ -1189,7 +1190,12 @@ class UnplannedPreventiveMaintenanceService
             /* update current stage */
             $processRecord->stage_id = $targetStage->id;
             $processRecord->save();
-
+            
+            /* Update parent planner executed date */
+            if ((int) $activity->id === 75) {
+                PlannerExecutionHelper::updateExecutedDate($processRecord);
+            }
+            
             /* audit code */
             $oldValue = [
                 'stage' => $currentStage?->name,
