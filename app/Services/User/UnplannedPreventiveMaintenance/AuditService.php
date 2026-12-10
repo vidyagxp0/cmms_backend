@@ -77,12 +77,14 @@ class AuditService
 
                 if (strtolower(trim($audit->action)) === 'activity performed') {
                     $activityRow = UserAuditHelper::prepareActivityAudit($audit, $oldValue, $newValue);
-                    if ($activityRow) $auditRows[] = $activityRow;
+                    if ($activityRow)
+                        $auditRows[] = $activityRow;
                     continue;
                 }
 
                 if ($audit->model === ProcessRecord::class) {
-                    foreach (self::prepareProcessAudit($audit, $oldValue, $newValue) as $row) $auditRows[] = $row;
+                    foreach (self::prepareProcessAudit($audit, $oldValue, $newValue) as $row)
+                        $auditRows[] = $row;
                     continue;
                 }
 
@@ -96,7 +98,8 @@ class AuditService
                 }
 
                 if ($audit->model === ChecklistRecord::class) {
-                    foreach (self::prepareChecklistAudit($audit, $oldValue, $newValue) as $row) $auditRows[] = $row;
+                    foreach (self::prepareChecklistAudit($audit, $oldValue, $newValue) as $row)
+                        $auditRows[] = $row;
                     continue;
                 }
             }
@@ -179,21 +182,26 @@ class AuditService
             $old = $oldData[$label] ?? null;
             $new = $newData[$label] ?? null;
 
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
+            if (UserAuditHelper::auditValuesAreSame($old, $new))
+                continue;
+            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow($audit, $label, $old, $new);
         }
 
         /* diff remaining top-level fields */
         foreach (array_unique(array_merge(array_keys($oldValue), array_keys($newValue))) as $field) {
-            if (in_array($field, ['process_data', 'record_number', 'short_description'])) continue;
+            if (in_array($field, ['process_data', 'record_number', 'short_description']))
+                continue;
 
             $old = $oldValue[$field] ?? null;
             $new = $newValue[$field] ?? null;
 
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
+            if (UserAuditHelper::auditValuesAreSame($old, $new))
+                continue;
+            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new))
+                continue;
 
             if ($field === 'attachments') {
                 foreach (self::prepareAttachmentAuditRows($audit, $old, $new) as $attachmentRow) {
@@ -383,7 +391,8 @@ class AuditService
             /* row deleted */
             if ($oldRow !== null && $newRow === null) {
                 $oldDisplay = UserAuditHelper::formatGridFieldsForAudit($oldFields);
-                if ($oldDisplay === null) continue;
+                if ($oldDisplay === null)
+                    continue;
 
                 $rows[] = UserAuditHelper::makeAuditRow($audit, 'Row ' . $rowNumber, $oldDisplay, null, 'Deleted');
                 continue;
@@ -392,7 +401,8 @@ class AuditService
             /* row added */
             if ($oldRow === null && $newRow !== null) {
                 $newDisplay = UserAuditHelper::formatGridFieldsForAudit($newFields);
-                if ($newDisplay === null) continue;
+                if ($newDisplay === null)
+                    continue;
 
                 $rows[] = UserAuditHelper::makeAuditRow($audit, 'Row ' . $rowNumber, null, $newDisplay, 'Created');
                 continue;
@@ -410,16 +420,21 @@ class AuditService
                 $oldFieldValue = $oldField['value'] ?? null;
                 $newFieldValue = $newField['value'] ?? null;
 
-                if (UserAuditHelper::isAuditEmptyValue($oldFieldValue) && UserAuditHelper::isAuditEmptyValue($newFieldValue)) continue;
-                if (UserAuditHelper::auditValuesAreSame($oldFieldValue, $newFieldValue)) continue;
+                if (UserAuditHelper::isAuditEmptyValue($oldFieldValue) && UserAuditHelper::isAuditEmptyValue($newFieldValue))
+                    continue;
+                if (UserAuditHelper::auditValuesAreSame($oldFieldValue, $newFieldValue))
+                    continue;
 
                 $label = $newField['label'] ?? $oldField['label'] ?? UserAuditHelper::formatAuditFieldLabel($fieldKey);
 
-                if (!UserAuditHelper::isAuditEmptyValue($oldFieldValue)) $changedOldFields[] = ['label' => $label, 'value' => $oldFieldValue];
-                if (!UserAuditHelper::isAuditEmptyValue($newFieldValue)) $changedNewFields[] = ['label' => $label, 'value' => $newFieldValue];
+                if (!UserAuditHelper::isAuditEmptyValue($oldFieldValue))
+                    $changedOldFields[] = ['label' => $label, 'value' => $oldFieldValue];
+                if (!UserAuditHelper::isAuditEmptyValue($newFieldValue))
+                    $changedNewFields[] = ['label' => $label, 'value' => $newFieldValue];
             }
 
-            if (empty($changedOldFields) && empty($changedNewFields)) continue;
+            if (empty($changedOldFields) && empty($changedNewFields))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow(
                 $audit,
@@ -433,35 +448,222 @@ class AuditService
         return $rows;
     }
 
-    /* checklist record audit - one row per changed field */
-    private static function prepareChecklistAudit($audit, $oldValue, $newValue)
+    /* Prepare checklist audit question-wise */
+    private static function prepareChecklistAudit($audit, $oldValue, $newValue): array
     {
         $oldRows = UserAuditHelper::extractChecklistRows($oldValue);
         $newRows = UserAuditHelper::extractChecklistRows($newValue);
-        $oldRows = is_array($oldRows) ? $oldRows : [];
-        $newRows = is_array($newRows) ? $newRows : [];
 
-        $oldRow = $oldRows[0] ?? [];
-        $newRow = $newRows[0] ?? [];
-        $oldRow = is_array($oldRow) ? $oldRow : [];
-        $newRow = is_array($newRow) ? $newRow : [];
+        $oldQuestions = self::normalizeChecklistAuditRows($oldRows);
+        $newQuestions = self::normalizeChecklistAuditRows($newRows);
 
+        /* Fetch checklist name */
+        $checklist = ChecklistRecord::find($audit->record_id);
+        $checklistData = $checklist?->checklist_data ?? [];
+
+        if (is_string($checklistData)) {
+            $checklistData = json_decode($checklistData, true) ?? [];
+        }
+
+        $checklistName = $checklistData['checklist_name'] ?? 'Checklist';
         $rows = [];
-        $skip = ['id', 'row_id', 'checklist_record_id', 'process_record_id', 'created_at', 'updated_at'];
 
-        foreach (array_unique(array_merge(array_keys($oldRow), array_keys($newRow))) as $key) {
-            if (in_array(strtolower((string) $key), $skip, true)) continue;
+        /* Compare checklist questions */
+        foreach (array_unique(array_merge(array_keys($oldQuestions), array_keys($newQuestions))) as $questionId) {
+            $oldQuestion = $oldQuestions[$questionId] ?? [];
+            $newQuestion = $newQuestions[$questionId] ?? [];
 
-            $old = $oldRow[$key] ?? null;
-            $new = $newRow[$key] ?? null;
+            $question = $newQuestion['question']
+                ?? $oldQuestion['question']
+                ?? 'Question ' . $questionId;
 
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
+            $oldColumns = $oldQuestion['values'] ?? [];
+            $newColumns = $newQuestion['values'] ?? [];
 
-            $rows[] = UserAuditHelper::makeAuditRow($audit, UserAuditHelper::formatAuditFieldLabel($key), $old, $new);
+            $oldValues = [];
+            $newValues = [];
+
+            /* Collect changed column values */
+            foreach (array_unique(array_merge(array_keys($oldColumns), array_keys($newColumns))) as $columnId) {
+                $oldColumn = $oldColumns[$columnId] ?? [];
+                $newColumn = $newColumns[$columnId] ?? [];
+
+                $old = $oldColumn['value'] ?? null;
+                $new = $newColumn['value'] ?? null;
+
+                if (UserAuditHelper::auditValuesAreSame($old, $new))
+                    continue;
+
+                $columnName = $newColumn['column_name']
+                    ?? $oldColumn['column_name']
+                    ?? 'Column ' . $columnId;
+
+                $oldDisplay = self::formatChecklistAuditValue($old);
+                $newDisplay = self::formatChecklistAuditValue($new);
+
+                /* Skip hidden or unchanged display values */
+                if ($oldDisplay === $newDisplay)
+                    continue;
+
+                if ($oldDisplay !== null) {
+                    $oldValues[] = $columnName . ': ' . $oldDisplay;
+                }
+
+                if ($newDisplay !== null) {
+                    $newValues[] = $columnName . ': ' . $newDisplay;
+                }
+            }
+
+            if (empty($oldValues) && empty($newValues))
+                continue;
+
+            /* Prepare one audit row per question */
+            $rows[] = UserAuditHelper::makeAuditRow(
+                $audit,
+                $checklistName . ' - ' . $question,
+                !empty($oldValues) ? implode(' | ', $oldValues) : null,
+                !empty($newValues) ? implode(' | ', $newValues) : null
+            );
         }
 
         return $rows;
+    }
+
+    /* Normalize checklist questions and values */
+    private static function normalizeChecklistAuditRows($rows): array
+    {
+        if (is_string($rows)) {
+            $rows = json_decode($rows, true);
+        }
+
+        if (!is_array($rows)) {
+            return [];
+        }
+
+        $rows = $rows['questions'] ?? $rows['Questions'] ?? $rows;
+
+        if (
+            isset($rows['question_id']) ||
+            isset($rows['Question Id']) ||
+            isset($rows['Question ID'])
+        ) {
+            $rows = [$rows];
+        }
+
+        $result = [];
+
+        foreach ($rows as $index => $row) {
+            if (!is_array($row))
+                continue;
+
+            $questionId = $row['question_id']
+                ?? $row['Question Id']
+                ?? $row['Question ID']
+                ?? ($index + 1);
+
+            $question = $row['question']
+                ?? $row['Question']
+                ?? null;
+
+            $values = $row['values']
+                ?? $row['Values']
+                ?? [];
+
+            if (is_string($values)) {
+                $values = json_decode($values, true);
+            }
+
+            if (!is_array($values))
+                continue;
+
+            $columns = [];
+
+            /* Normalize individual columns */
+            foreach ($values as $columnIndex => $column) {
+                if (!is_array($column))
+                    continue;
+
+                $columnId = $column['column_id']
+                    ?? $column['Column Id']
+                    ?? $column['Column ID']
+                    ?? ($columnIndex + 1);
+
+                $columns[$columnId] = [
+                    'column_name' => $column['column_name']
+                        ?? $column['Column Name']
+                        ?? 'Column ' . $columnId,
+                    'value' => $column['value']
+                        ?? $column['Value']
+                        ?? null,
+                ];
+            }
+
+            $result[$questionId] = [
+                'question' => $question,
+                'values' => $columns,
+            ];
+        }
+
+        return $result;
+    }
+
+    /* Format readable checklist audit values */
+    private static function formatChecklistAuditValue($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (is_string($value)) {
+            $decoded = json_decode($value, true);
+
+            if (is_array($decoded)) {
+                $value = $decoded;
+            }
+        }
+
+        if (is_bool($value)) {
+            return $value ? 'Yes' : 'No';
+        }
+
+        if (is_scalar($value)) {
+            return (string) $value;
+        }
+
+        if (!is_array($value)) {
+            return null;
+        }
+
+        $details = [];
+
+        /* Format nested values and exclude internal flags */
+        foreach ($value as $key => $item) {
+            $normalizedKey = strtolower(str_replace(['_', ' '], '', (string) $key));
+
+            if (in_array($normalizedKey, ['checked', 'authenticated'], true)) {
+                continue;
+            }
+
+            $formattedValue = self::formatChecklistAuditValue($item);
+
+            if ($formattedValue === null)
+                continue;
+
+            if (is_int($key)) {
+                $details[] = $formattedValue;
+                continue;
+            }
+
+            $label = match ($normalizedKey) {
+                'signedby' => 'Signed By',
+                'signedat' => 'Signed At',
+                default => UserAuditHelper::formatAuditFieldLabel($key),
+            };
+
+            $details[] = $label . ': ' . $formattedValue;
+        }
+
+        return !empty($details) ? implode(' | ', $details) : null;
     }
 
     /*
@@ -484,10 +686,18 @@ class AuditService
         }
 
         $months = [
-            'Jan' => 'January', 'Feb' => 'February', 'Mar' => 'March',
-            'Apr' => 'April', 'May' => 'May', 'Jun' => 'June',
-            'Jul' => 'July', 'Aug' => 'August', 'Sep' => 'September',
-            'Oct' => 'October', 'Nov' => 'November', 'Dec' => 'December',
+            'Jan' => 'January',
+            'Feb' => 'February',
+            'Mar' => 'March',
+            'Apr' => 'April',
+            'May' => 'May',
+            'Jun' => 'June',
+            'Jul' => 'July',
+            'Aug' => 'August',
+            'Sep' => 'September',
+            'Oct' => 'October',
+            'Nov' => 'November',
+            'Dec' => 'December',
         ];
 
         $lines = [];
@@ -527,8 +737,10 @@ class AuditService
                 $planned = $week['planned'] ?? $week['Planned'] ?? $week['P'] ?? null;
                 $actual = $week['actual'] ?? $week['Actual'] ?? $week['executed'] ?? $week['Executed'] ?? $week['A'] ?? null;
 
-                if (is_array($planned) && array_key_exists('value', $planned)) $planned = $planned['value'];
-                if (is_array($actual) && array_key_exists('value', $actual)) $actual = $actual['value'];
+                if (is_array($planned) && array_key_exists('value', $planned))
+                    $planned = $planned['value'];
+                if (is_array($actual) && array_key_exists('value', $actual))
+                    $actual = $actual['value'];
 
                 if (UserAuditHelper::isAuditEmptyValue($planned) && UserAuditHelper::isAuditEmptyValue($actual)) {
                     continue;
@@ -561,35 +773,42 @@ class AuditService
     private static function normalizeGridRows($rows, array $weekDatesData = [])
     {
         $result = [];
-        if (!is_array($rows)) return $result;
+        if (!is_array($rows))
+            return $result;
 
         foreach ($rows as $index => $row) {
-            if (!is_array($row)) continue;
+            if (!is_array($row))
+                continue;
 
             $rowNumber = $index + 1;
             $fields = [];
 
             foreach ($row as $item) {
-                if (!is_array($item)) continue;
+                if (!is_array($item))
+                    continue;
 
                 $key = $item['key'] ?? null;
                 $value = $item['value'] ?? null;
 
                 /* row number override */
                 if ($key === 'row') {
-                    if ($value !== null && $value !== '') $rowNumber = (int) $value;
+                    if ($value !== null && $value !== '')
+                        $rowNumber = (int) $value;
                     continue;
                 }
 
                 /* nested fields container */
                 if ($key === 'fields') {
-                    if (!is_array($value)) continue;
+                    if (!is_array($value))
+                        continue;
 
                     foreach ($value as $field) {
-                        if (!is_array($field)) continue;
+                        if (!is_array($field))
+                            continue;
 
                         $fieldKey = $field['key'] ?? $field['Key'] ?? null;
-                        if (!$fieldKey) continue;
+                        if (!$fieldKey)
+                            continue;
 
                         $fieldValue = array_key_exists('value', $field) ? $field['value'] : ($field['Value'] ?? null);
                         if (strtolower((string) $fieldKey) === 'weeklypreventive') {

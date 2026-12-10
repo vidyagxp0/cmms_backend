@@ -24,7 +24,11 @@ class EquipmentMaster extends Model
         'process_id',
         'initiator_id',
         'department_id',
-        'is_imported'
+        'is_imported',
+        'hod_review_comments',
+        'qa_review_comments',
+        'cancellation_remark',
+        'cancellation_attachment'
     ];
 
     protected $casts = [

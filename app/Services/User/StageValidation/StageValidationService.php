@@ -4,8 +4,11 @@ namespace App\Services\User\StageValidation;
 
 use App\Models\ChecklistRecord;
 use App\Models\EquipmentMaster;
+use App\Models\FieldInstrumentMaster;
 use App\Models\GridRecord;
+use App\Models\InstrumentMaster;
 use App\Models\ProcessRecord;
+use App\Models\SpareInstrumentMaster;
 
 class StageValidationService
 {
@@ -435,7 +438,7 @@ class StageValidationService
     ];
 
     public static function validateActivity(
-        ProcessRecord $processRecord,
+        ProcessRecord|InstrumentMaster|FieldInstrumentMaster|SpareInstrumentMaster|EquipmentMaster $processRecord,
         int $activityId
     ): ?string {
         /* Skip validations for Cancel and More Info Required */
@@ -450,7 +453,25 @@ class StageValidationService
             return null;
         }
 
-        /* Validate process fields */
+        /* Validate master record fields */
+        if (
+            $processRecord instanceof InstrumentMaster ||
+            $processRecord instanceof FieldInstrumentMaster ||
+            $processRecord instanceof SpareInstrumentMaster ||
+            $processRecord instanceof EquipmentMaster
+        ) {
+            foreach ($rules['process_fields'] ?? [] as $key => $label) {
+                $value = $processRecord->getAttribute($key);
+
+                if (!self::hasValue($value)) {
+                    return "Please enter {$label} before proceeding.";
+                }
+            }
+
+            return null;
+        }
+
+        /* Validate process record fields */
         $processData = self::normalize($processRecord->process_data);
 
         foreach ($rules['process_fields'] ?? [] as $key => $label) {

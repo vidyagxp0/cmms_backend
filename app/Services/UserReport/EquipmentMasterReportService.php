@@ -5,6 +5,7 @@ namespace App\Services\UserReport;
 use App\Helpers\ResponseHelper;
 use App\Helpers\PdfHelper;
 use App\Models\EquipmentMaster;
+use App\Models\RecordActivityHistory;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -13,11 +14,10 @@ use Illuminate\Support\Str;
 
 class EquipmentMasterReportService
 {
-    /* shown in the header row under the title (the field instrument record has no document number / type of its own) */
     private const DEFAULT_DOCUMENT_NUMBER = '-';
     private const DEFAULT_DOCUMENT_TYPE = '-';
 
-    /* generate Equipment Master report */
+    /* Generate equipment master report */
     public static function generateEquipmentInstrumentReport($id)
     {
         try {
@@ -27,10 +27,9 @@ class EquipmentMasterReportService
                 return ResponseHelper::error('Equipment Instrument not found.', 404);
             }
 
-            /* general information */
+            /* General information */
             $recordFields = self::prepareReportFields([
                 ['label' => 'Process Name', 'value' => $instrument->process?->name ?? '-'],
-
                 ...(
                     (int) $instrument->is_imported === 0
                     ? [
@@ -45,7 +44,6 @@ class EquipmentMasterReportService
                     ]
                     : []
                 ),
-
                 [
                     'label' => 'Created On',
                     'value' => $instrument->created_at
@@ -54,9 +52,9 @@ class EquipmentMasterReportService
                 ],
             ]);
 
-            /* field instrument details */
+            /* Field instrument details */
             $specFields = self::prepareReportFields([
-                ['label' => 'Department Name', 'value' => $instrument->department->name],
+                ['label' => 'Department Name', 'value' => $instrument->department?->name],
                 ['label' => 'Equipment / Instrument Name', 'value' => $instrument->equipment_name],
                 ['label' => 'Equipment / Instrument Code Number', 'value' => $instrument->equipment_id_no],
                 ['label' => 'Location', 'value' => $instrument->location],
@@ -64,31 +62,36 @@ class EquipmentMasterReportService
                 ['label' => 'Make', 'value' => $instrument->make],
                 ['label' => 'Model', 'value' => $instrument->sr_no_model_no],
                 ['label' => 'Capacity', 'value' => $instrument->capacity],
-                
-                // ['label' => 'Category', 'value' => $instrument->category],
-                // ['label' => 'Accuracy', 'value' => $instrument->accuracy],
-                // ['label' => 'Instrument Range', 'value' => $instrument->instrument_range],
-                // ['label' => 'Operating Range', 'value' => $instrument->operating_range],
-                // ['label' => 'Calibration Test Points', 'value' => $instrument->calibration_test_points],
             ]);
 
-            $hodFields = [];
-            $qaFields = [];
-            if ((int) $instrument->is_imported === 0) {
-                /* HOD review: comments + attachment, printed as one line without a heading */
-                $hodFields = self::prepareReportFields([
-                    ['label' => 'HOD Review Comments', 'value' => $instrument->hod_review_comments],
-                    ['label' => 'HOD Review Attachment', 'value' => self::attachmentLabel($instrument->hod_review_attachment)],
-                ]);
+            /* Extract process data */
+            $processData = $instrument->process_data ?? [];
 
-                /* QA approver review: comments + attachment, printed as one line without a heading */
-                $qaFields = self::prepareReportFields([
-                    ['label' => 'QA Review Comments', 'value' => $instrument->qa_review_comments],
-                    ['label' => 'QA Review Attachment', 'value' => self::attachmentLabel($instrument->qa_review_attachment)],
-                ]);
+            if (is_string($processData)) {
+                $processData = json_decode($processData, true) ?? [];
             }
 
-            /* checklist configuration */
+            $processFields = [];
+
+            foreach ($processData as $field) {
+                if (is_array($field) && !empty($field['key'])) {
+                    $processFields[$field['key']] = $field['value'] ?? null;
+                }
+            }
+
+            /* Prepare review comments */
+            $reviewFields = self::prepareReportFields([
+                [
+                    'label' => 'HOD Review Comments',
+                    'value' => $processFields['hod_review_comments'] ?? null,
+                ],
+                [
+                    'label' => 'QA Review Comments',
+                    'value' => $processFields['qa_review_comments'] ?? null,
+                ],
+            ]);
+
+            /* Checklist configuration */
             $config = $instrument->checklist_config;
 
             if (is_string($config)) {
@@ -127,7 +130,7 @@ class EquipmentMasterReportService
                     $questionValues[] = $value !== '' ? $value : '-';
                 }
 
-                /* skip completely empty questions */
+                /* Skip empty questions */
                 if (!$hasQuestionText) {
                     continue;
                 }
@@ -154,7 +157,7 @@ class EquipmentMasterReportService
                 ];
             }
 
-            /* checklist notes */
+            /* Checklist notes */
             $rawNotes = $config['notes'] ?? $config['note'] ?? [];
             $noteItems = [];
 
@@ -172,7 +175,10 @@ class EquipmentMasterReportService
 
             $checklistName = trim((string) ($config['checklist_name'] ?? ''));
 
-            /* report sections, printed in this order (a section without a title has no heading) */
+            /* Fetch equipment activity history */
+            $activityHistory = self::getActivityHistory($instrument->id);
+
+            /* Prepare report sections */
             $sections = [
                 [
                     'type' => 'fields',
@@ -187,7 +193,8 @@ class EquipmentMasterReportService
                 [
                     'type' => 'fields',
                     'title' => null,
-                    'fields' => array_merge($hodFields, $qaFields),
+                    'full_width' => true,
+                    'fields' => $reviewFields,
                 ],
                 [
                     'type' => 'checklist',
@@ -202,6 +209,7 @@ class EquipmentMasterReportService
                 ],
             ];
 
+            /* Append checklist notes */
             if (!empty($noteItems)) {
                 $sections[] = [
                     'type' => 'notes',
@@ -211,7 +219,14 @@ class EquipmentMasterReportService
                 ];
             }
 
-            /* report data */
+            /* Append activity history */
+            $sections[] = [
+                'type' => 'activity',
+                'title' => 'Activity History',
+                'rows' => $activityHistory,
+            ];
+
+            /* Prepare report data */
             $data = [
                 'header' => [
                     'company_name' => 'Shilpa Medicare Pvt Ltd',
@@ -230,7 +245,7 @@ class EquipmentMasterReportService
                 ],
             ];
 
-            /* Generate report using the common PDF helper */
+            /* Generate report using common PDF helper */
             return PdfHelper::generate(
                 'Reports.User.EquipmentMasterReport',
                 $data,
@@ -247,25 +262,25 @@ class EquipmentMasterReportService
                     $pdf->setPaper('a4', 'landscape');
 
                     $pdf->render();
-                    $dompdf   = $pdf->getDomPDF();
-                    $canvas   = $dompdf->getCanvas();
-                    $font     = $dompdf->getFontMetrics()->get_font('DejaVu Sans', 'normal');
+                    $dompdf = $pdf->getDomPDF();
+                    $canvas = $dompdf->getCanvas();
+                    $font = $dompdf->getFontMetrics()->get_font('DejaVu Sans', 'normal');
                     $fontBold = $dompdf->getFontMetrics()->get_font('DejaVu Sans', 'bold');
                     $w = $canvas->get_width();
                     $h = $canvas->get_height();
 
-                    $printedBy   = auth()->user()?->name ?? 'System';
-                    $printedOn   = now()->format('d-m-Y H:i:s');
-                    $processName = "Equipment Master";
+                    $printedBy = auth()->user()?->name ?? 'System';
+                    $printedOn = now()->format('d-m-Y H:i:s');
+                    $processName = 'Equipment Master';
 
                     $canvas->page_script(function ($pageNumber, $pageCount, $canvas, $fontMetrics) use ($font, $fontBold, $w, $h, $printedBy, $printedOn, $processName) {
                         $canvas->line(16, $h - 40, $w - 16, $h - 40, [0.83, 0.87, 0.92], 0.8);
 
-                        /* process details */
+                        /* Process details */
                         $canvas->text(16, $h - 32, $processName, $fontBold, 7.5, [0.12, 0.25, 0.4]);
                         $canvas->text(16, $h - 22, 'Shilpa Medicare Pvt Ltd | Controlled Document', $font, 7, [0.36, 0.42, 0.49]);
 
-                        /* printing details */
+                        /* Printing details */
                         $canvas->text($w - 190, $h - 32, 'Printed By: ' . $printedBy, $font, 7, [0.36, 0.42, 0.49]);
                         $canvas->text($w - 190, $h - 22, 'Printed On: ' . $printedOn, $font, 7, [0.36, 0.42, 0.49]);
                         $canvas->text($w - 190, $h - 12, "Page $pageNumber of $pageCount", $font, 7, [0.36, 0.42, 0.49]);
@@ -277,11 +292,43 @@ class EquipmentMasterReportService
                 }
             );
         } catch (\Throwable $e) {
+            \Log::error('Equipment Master report generation failed', [
+                'equipment_id' => $id,
+                'error' => $e->getMessage(),
+            ]);
+
             return ResponseHelper::error('Failed to generate field instrument report.', 500);
         }
     }
 
-    /* prepare report fields (empty values become "-") */
+    /* Fetch equipment activity history */
+    private static function getActivityHistory($equipmentId): array
+    {
+        return RecordActivityHistory::with([
+            'activity',
+            'performedBy',
+            'stage',
+            'targetStage',
+        ])
+            ->where('equipment_id', $equipmentId)
+            ->orderBy('performed_at', 'asc')
+            ->orderBy('id', 'asc')
+            ->get()
+            ->map(function ($history) {
+                return [
+                    'activity' => $history->activity?->name
+                        ?? $history->activity?->activity_name
+                        ?? '-',
+                    'performed_by' => $history->performedBy?->name ?? '-',
+                    'performed_at' => $history->performed_at
+                        ? $history->performed_at->format('d-m-Y H:i:s')
+                        : '-',
+                ];
+            })
+            ->toArray();
+    }
+
+    /* Prepare report fields */
     private static function prepareReportFields(array $fields): array
     {
         $result = [];
@@ -309,7 +356,7 @@ class EquipmentMasterReportService
         return $result;
     }
 
-    /* resolve the user who created the instrument */
+    /* Resolve initiator name */
     private static function getInitiatorName($instrument): string
     {
         $audit = DB::table('audits')
@@ -330,7 +377,7 @@ class EquipmentMasterReportService
         return '-';
     }
 
-    /* describe what a configured data cell looks like (field type + options) */
+    /* Describe configured checklist cell */
     private static function describeCell($cell): string
     {
         if (!is_array($cell)) {
@@ -381,7 +428,7 @@ class EquipmentMasterReportService
         return $label;
     }
 
-    /* keep only columns that have a header */
+    /* Filter valid checklist columns */
     private static function cleanColumns($columns): array
     {
         if (!is_array($columns)) {
@@ -410,7 +457,7 @@ class EquipmentMasterReportService
         return $result;
     }
 
-    /* display stored attachment filename */
+    /* Display stored attachment filename */
     private static function attachmentLabel($attachment): string
     {
         if (!is_string($attachment) || trim($attachment) === '') {

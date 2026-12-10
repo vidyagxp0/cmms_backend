@@ -32,6 +32,26 @@ class RecordActivityHistory extends Model
         return $this->belongsTo(ProcessRecord::class,'process_record_id');
     }
 
+    public function instrumentMaster()
+    {
+        return $this->belongsTo(InstrumentMaster::class,'instrument_id');
+    }
+
+    public function fieldInstrumentMaster()
+    {
+        return $this->belongsTo(FieldInstrumentMaster::class,'field_instrument_id');
+    }
+
+    public function spareInstrumentMaster()
+    {
+        return $this->belongsTo(SpareInstrumentMaster::class,'spare_instrument_id');
+    }
+
+    public function equipmentMaster()
+    {
+        return $this->belongsTo(EquipmentMaster::class,'equipment_id');
+    }
+
     /* activity */
     public function activity()
     {
