@@ -3,12 +3,15 @@
 namespace App\Services\User\DepartmentEquipment;
 
 use App\Helpers\ResponseHelper;
+use App\Helpers\StageMoveLogHelper;
 use App\Helpers\UserAuditHelper;
 use App\Http\Requests\User\RecordActivityRequest;
 use App\Models\Activity;
 use App\Models\EquipmentMaster;
 use App\Models\RecordActivityHistory;
 use App\Models\User;
+use App\Services\Notification\ActivityNotificationService;
+use App\Services\User\StageValidation\StageValidationService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
@@ -694,6 +697,18 @@ class DepartmentEquipmentMasterService
             $currentStage = $processRecord->stage;
             $targetStage = $activity->toStage;
 
+            /* validate required fields before moving stage */
+            $validationError = StageValidationService::validateActivity(
+                $processRecord,
+                (int) $activity->id
+            );
+
+            if ($validationError !== null) {
+                DB::rollBack();
+
+                return ResponseHelper::error($validationError, 422);
+            }
+
             /* verify user credentials */
             $user = User::find($request->user_id);
 
@@ -752,6 +767,18 @@ class DepartmentEquipmentMasterService
             );
 
             DB::commit();
+
+            
+            /* complete notification for the stage being left */
+            StageMoveLogHelper::completeNotifications(
+                $processRecord,
+                (int) $currentStage->id,
+                (int) $targetStage->id,
+                Auth::id()
+            );
+
+            ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+            ActivityNotificationService::syncCompletedStage($processRecord, $activity);
 
             /* return updated process record */
             $processRecord->load([

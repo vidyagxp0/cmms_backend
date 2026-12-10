@@ -17,10 +17,10 @@ return [
     'equipment_master_stage_id' => 50,
 
     'process_ids' => [
-        'master_instrument' => 1,
-        'field_instrument_master' => 2,
-        'spare_instrument_master' => 4,
-        'equipment_master' => 10,
+        'master_instrument' => 13,
+        'field_instrument_master' => 14,
+        'spare_instrument_master' => 15,
+        'equipment_master' => 16,
     ],
 
     'tables' => [

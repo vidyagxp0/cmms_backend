@@ -11,6 +11,7 @@ use RuntimeException;
 
 class ExcelImportService
 {
+    private const EQUIPMENT_MASTER_STAGE_ID = 83;
     private const COLUMN_MAP = [
         'master_instrument' => [
             2 => 'instrument_name',
@@ -549,8 +550,8 @@ class ExcelImportService
                                 'items' => [],
                             ],
                         ], JSON_UNESCAPED_UNICODE),
-                        'stage_id' => null,
-                        'process_id' => 10,
+                        'stage_id' => self::EQUIPMENT_MASTER_STAGE_ID,
+                        'process_id' => 16,
                         'initiator_id' => (int) $import->created_by,
                         'is_imported' => true,
                         'department_id' => $departmentId,
