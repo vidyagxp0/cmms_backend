@@ -71,6 +71,11 @@ class AddendumCalibrationManagementReport
                 $processFields['previousCalibrationDate']['label'] = 'Calibration Done Date';
             }
 
+            /* Remarks is shown as Result in the report */
+            if (isset($processFields['remarks'])) {
+                $processFields['remarks']['label'] = 'Result';
+            }
+
             /* Prepare system information */
             $recordNumber = self::getProcessFieldValue($processFields, 'recordNumber');
             $siteLocationCode = self::getProcessFieldValue($processFields, 'siteLocationCode');
@@ -80,10 +85,27 @@ class AddendumCalibrationManagementReport
                 self::getFieldsByKeys($processFields, ['siteLocationCode', 'initiator', 'dateOfInitiation', 'shortDescription'])
             ));
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
-                'instrumentName', 'instrumentId', 'location', 'make', 'model', 'instrumentRange',
-                'leastCount', 'accuracy', 'calibrationTestPoints', 'operatingRange',
-                'envTemperature', 'envHumidity', 'previousCalibrationDate', 'nextCalibrationDate', 'category',
+                'instrumentName',
+                'instrumentId',
+                'location',
+                'make',
+                'model',
+                'instrumentRange',
+                'leastCount',
+                'accuracy',
+                'calibrationTestPoints',
+                'operatingRange',
+                'envTemperature',
+                'envHumidity',
+                'previousCalibrationDate',
+                'nextCalibrationDate',
+                'category',
+                'remarks'
             ]));
+
+            /* Note shown below the Result field (same text as the UI) */
+            $resultNote = self::getResultNote(self::getProcessFieldValue($processFields, 'remarks'));
+
             /* Prepare comments and review rows */
             $commentsRow = self::prepareReviewRow($processFields, 'comments', 'attachment', 'Comments', 'Attachment');
             $reviewRows = [
@@ -95,7 +117,7 @@ class AddendumCalibrationManagementReport
                     'tab_title' => 'General Information',
                     'sections' => [
                         ['title' => 'System Information', 'fields' => $systemInformation],
-                        ['title' => 'Instrument / Equipment Details', 'fields' => $instrumentEquipmentFields],
+                        ['title' => 'Instrument / Equipment Details', 'fields' => $instrumentEquipmentFields, 'note' => $resultNote],
                     ],
                 ],
             ];
@@ -107,7 +129,7 @@ class AddendumCalibrationManagementReport
                 ->where('process_record_id', $record->id)
                 ->orderBy('performed_at')
                 ->get()
-                ->map(fn ($item) => [
+                ->map(fn($item) => [
                     'user_name' => $item->performedBy?->username ?? '-',
                     'activity_name' => $item->activity?->name ?? '-',
                     'performed_at' => $item->performed_at
@@ -650,4 +672,16 @@ class AddendumCalibrationManagementReport
         $key = str_replace('/', ' / ', $key);
         return ucwords(strtolower(trim($key)));
     }
+    
+    /* Note displayed under the Result field */
+    private static function getResultNote($result)
+    {
+        $notes = [
+            'pass' => 'Result: The Calibration Results found within of specified accuracy and calibration of instruments',
+            'fail' => 'Result: <put the Fail note text from your UI here>',
+        ];
+
+        return $notes[strtolower(trim((string) $result))] ?? null;
+    }
+
 }

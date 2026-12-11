@@ -13,6 +13,18 @@
         * {
             box-sizing: border-box;
         }
+
+        /* Note under the Result field */
+        .result-note {
+            margin: 6px 0 0 0;
+            padding: 7px 9px;
+            background: #f4f8fc;
+            border: 1px solid #d3dfec;
+            border-left: 3px solid #3674a5;
+            color: #2a3a4d;
+            font-size: 8px;
+        }
+
         html, body {
             width: 100% !important;
             margin: 0 !important;
@@ -378,6 +390,12 @@
                                     @endforeach
                                 </tbody>
                             </table>
+
+                            @if(!empty($section['note']))
+                                <div class="result-note">
+                                    {{ $section['note'] }}
+                                </div>
+                            @endif
                         </div>
                     @endif
                 @endforeach

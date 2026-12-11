@@ -134,7 +134,7 @@ class ActivitySeeder extends Seeder
         }
     }
 
-    /* Create Activities in order: Submit, Cancel, Forward, More Info, Forward, More Info ... */
+    /* Create Activities in order: Submit, Cancel, Forward, More Info (always back to Opened), Forward, More Info ... */
     private function createActivities(string $processName, array $steps): void
     {
         $process = Process::where('name', $processName)->first();
@@ -151,11 +151,14 @@ class ActivitySeeder extends Seeder
             [$stageName, $occurrence] = array_pad(explode('#', $stageRef, 2), 2, 1);
 
             $matches = $stages
-                ->filter(fn ($stage) => strcasecmp(trim($stage->name), trim($stageName)) === 0)
+                ->filter(fn($stage) => strcasecmp(trim($stage->name), trim($stageName)) === 0)
                 ->values();
 
             return $matches[((int) $occurrence) - 1] ?? null;
         };
+
+        /* Opened stage of this process - target of every More Info Required */
+        $openedStage = $findStage('Opened');
 
         foreach ($steps as $index => [$activityName, $from, $to]) {
             $fromStage = $findStage($from);
@@ -179,13 +182,27 @@ class ActivitySeeder extends Seeder
                 continue;
             }
 
-            /* Every other forward activity is followed by its More Info Required (back to previous stage) */
-            $previousStage = $findStage($steps[$index - 1][1]);
-
-            if ($previousStage) {
-                $this->makeActivity('More Info Required', $fromStage->id, $previousStage->id);
+            /* Every other stage: More Info Required always goes back to Opened */
+            if ($openedStage) {
+                $this->makeMoreInfoActivity($fromStage->id, $openedStage->id);
             }
         }
+    }
+
+    /* One More Info Required per stage, always pointing to Opened (updates old "previous stage" rows in place) */
+    private function makeMoreInfoActivity(int $fromStageId, int $openedStageId): void
+    {
+        Activity::updateOrCreate(
+            [
+                'name' => 'More Info Required',
+                'from_stage' => $fromStageId,
+            ],
+            [
+                'to_stage' => $openedStageId,
+                'is_active' => true,
+                'assigned_role' => null,
+            ]
+        );
     }
 
     private function makeActivity(string $name, int $fromStageId, int $toStageId): void
