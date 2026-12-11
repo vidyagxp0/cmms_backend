@@ -67,8 +67,8 @@ class InstrumentReportService
                 ['label' => 'Instrument Range', 'value' => $instrument->instrument_range],
                 ['label' => 'Operating Range', 'value' => $instrument->operating_range],
                 ['label' => 'Calibration Test Points', 'value' => $instrument->calibration_test_points],
-                ['label' => 'Asset Code', 'value' => $instrument->asset_code],
-                ['label' => 'Capacity', 'value' => $instrument->capacity],
+                // ['label' => 'Asset Code', 'value' => $instrument->asset_code],
+                // ['label' => 'Capacity', 'value' => $instrument->capacity],
                 ['label' => 'Category', 'value' => $instrument->category],
             ]);
 
