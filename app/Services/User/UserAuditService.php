@@ -214,7 +214,8 @@ class UserAuditService
             /* activity entries use their own helper */
             if (strtolower(trim((string) $audit->action)) === 'activity performed') {
                 $activityRow = UserAuditHelper::prepareActivityAudit($audit, $oldValue, $newValue);
-                if ($activityRow) $auditRows[] = $activityRow;
+                if ($activityRow)
+                    $auditRows[] = $activityRow;
                 continue;
             }
 
@@ -225,7 +226,8 @@ class UserAuditService
                 default => [],
             };
 
-            foreach ($rows as $row) $auditRows[] = $row;
+            foreach ($rows as $row)
+                $auditRows[] = $row;
         }
 
         usort($auditRows, fn($a, $b) => (int) ($b['id'] ?? 0) <=> (int) ($a['id'] ?? 0));
@@ -249,19 +251,22 @@ class UserAuditService
             $old = $oldData[$label] ?? null;
             $new = $newData[$label] ?? null;
 
-            if (self::isUnchanged($old, $new)) continue;
+            if (self::isUnchanged($old, $new))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow($audit, $label, $old, $new);
         }
 
         /* diff remaining top-level fields */
         foreach (array_unique(array_merge(array_keys($oldValue), array_keys($newValue))) as $field) {
-            if (in_array($field, ['process_data', 'record_number', 'short_description'])) continue;
+            if (in_array($field, ['process_data', 'record_number', 'short_description']))
+                continue;
 
             $old = $oldValue[$field] ?? null;
             $new = $newValue[$field] ?? null;
 
-            if (self::isUnchanged($old, $new)) continue;
+            if (self::isUnchanged($old, $new))
+                continue;
 
             if ($field === 'attachments') {
                 foreach (self::prepareAttachmentAuditRows($audit, $old, $new) as $attachmentRow) {
@@ -288,7 +293,8 @@ class UserAuditService
             $oldDisplay = self::formatAttachmentAuditValue($oldByField[$field] ?? []);
             $newDisplay = self::formatAttachmentAuditValue($newByField[$field] ?? []);
 
-            if (UserAuditHelper::isAuditEmptyValue($oldDisplay) && UserAuditHelper::isAuditEmptyValue($newDisplay)) continue;
+            if (UserAuditHelper::isAuditEmptyValue($oldDisplay) && UserAuditHelper::isAuditEmptyValue($newDisplay))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow($audit, self::getAttachmentFieldLabel($field), $oldDisplay, $newDisplay);
         }
@@ -299,14 +305,16 @@ class UserAuditService
     /* normalize attachment payload to a simple list */
     private static function normalizeAttachmentList($attachments): array
     {
-        if ($attachments === null || $attachments === '') return [];
+        if ($attachments === null || $attachments === '')
+            return [];
 
         if (is_string($attachments)) {
             $decoded = json_decode($attachments, true);
             $attachments = is_array($decoded) ? $decoded : [];
         }
 
-        if (!is_array($attachments)) return [];
+        if (!is_array($attachments))
+            return [];
 
         if (isset($attachments['attachments'])) {
             $attachments = $attachments['attachments'];
@@ -365,7 +373,8 @@ class UserAuditService
 
         foreach ($attachments as $attachment) {
             $name = $attachment['name'] ?? $attachment['Name'] ?? null;
-            if (!$name) continue;
+            if (!$name)
+                continue;
 
             $result[] = [
                 'name' => $name,
@@ -420,15 +429,19 @@ class UserAuditService
                 $oldFieldValue = $oldField['value'] ?? null;
                 $newFieldValue = $newField['value'] ?? null;
 
-                if (self::isUnchanged($oldFieldValue, $newFieldValue)) continue;
+                if (self::isUnchanged($oldFieldValue, $newFieldValue))
+                    continue;
 
                 $label = $newField['label'] ?? $oldField['label'] ?? UserAuditHelper::formatAuditFieldLabel($fieldKey);
 
-                if (!UserAuditHelper::isAuditEmptyValue($oldFieldValue)) $changedOld[] = ['label' => $label, 'value' => $oldFieldValue];
-                if (!UserAuditHelper::isAuditEmptyValue($newFieldValue)) $changedNew[] = ['label' => $label, 'value' => $newFieldValue];
+                if (!UserAuditHelper::isAuditEmptyValue($oldFieldValue))
+                    $changedOld[] = ['label' => $label, 'value' => $oldFieldValue];
+                if (!UserAuditHelper::isAuditEmptyValue($newFieldValue))
+                    $changedNew[] = ['label' => $label, 'value' => $newFieldValue];
             }
 
-            if (empty($changedOld) && empty($changedNew)) continue;
+            if (empty($changedOld) && empty($changedNew))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow(
                 $audit,
@@ -452,12 +465,14 @@ class UserAuditService
         $rows = [];
 
         foreach (array_unique(array_merge(array_keys($oldRow), array_keys($newRow))) as $key) {
-            if (in_array(strtolower($key), $skip)) continue;
+            if (in_array(strtolower($key), $skip))
+                continue;
 
             $old = $oldRow[$key] ?? null;
             $new = $newRow[$key] ?? null;
 
-            if (self::isUnchanged($old, $new)) continue;
+            if (self::isUnchanged($old, $new))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow($audit, UserAuditHelper::formatAuditFieldLabel($key), $old, $new);
         }
@@ -465,53 +480,84 @@ class UserAuditService
         return $rows;
     }
 
-    /* normalize grid rows into row_number => [field_key => [label, value]] */
-    private static function normalizeGridRows($rows)
+    /* Normalize grid rows using actual row identity */
+    private static function normalizeGridRows($rows): array
     {
         $result = [];
-        if (!is_array($rows)) return $result;
+
+        if (!is_array($rows))
+            return $result;
 
         foreach ($rows as $index => $row) {
-            if (!is_array($row)) continue;
+            if (!is_array($row))
+                continue;
 
-            $rowNumber = $index + 1;
+            $rowNumber = $row['row_id'] ?? $row['_rowid'] ?? $row['row'] ?? ($index + 1);
+
+            if (is_array($rowNumber)) {
+                $rowNumber = $rowNumber['value'] ?? ($index + 1);
+            }
+
             $fields = [];
 
             foreach ($row as $item) {
-                if (!is_array($item)) continue;
+                if (!is_array($item))
+                    continue;
 
-                $key = $item['key'] ?? null;
-                $value = $item['value'] ?? null;
+                $key = $item['key'] ?? $item['Key'] ?? null;
+                $value = $item['value'] ?? $item['Value'] ?? null;
 
-                /* row number override */
-                if ($key === 'row') {
-                    if ($value !== null && $value !== '') $rowNumber = (int) $value;
+                /* Resolve actual row identity */
+                if (in_array($key, ['row', 'row_id', '_rowid'], true)) {
+                    if ($value !== null && $value !== '') {
+                        $rowNumber = $value;
+                    }
+
                     continue;
                 }
 
-                /* nested fields container */
+                /* Normalize nested grid fields */
                 if ($key === 'fields') {
-                    if (!is_array($value)) continue;
+                    if (!is_array($value))
+                        continue;
 
                     foreach ($value as $field) {
-                        if (!is_array($field)) continue;
+                        if (!is_array($field))
+                            continue;
 
                         $fieldKey = $field['key'] ?? $field['Key'] ?? null;
-                        if (!$fieldKey) continue;
 
-                        $fieldValue = array_key_exists('value', $field) ? $field['value'] : ($field['Value'] ?? null);
-                        $fields[$fieldKey] = ['label' => UserAuditHelper::getGridFieldLabel($fieldKey), 'value' => $fieldValue];
+                        if (!$fieldKey)
+                            continue;
+
+                        if (in_array($fieldKey, ['row', 'row_id', '_rowid'], true)) {
+                            $rowNumber = $field['value'] ?? $field['Value'] ?? $rowNumber;
+                            continue;
+                        }
+
+                        $fields[$fieldKey] = [
+                            'label' => $field['label'] ?? UserAuditHelper::getGridFieldLabel($fieldKey),
+                            'value' => $field['value'] ?? $field['Value'] ?? null,
+                        ];
                     }
+
                     continue;
                 }
 
-                /* flat grid structure fallback */
+                /* Normalize regular grid fields */
                 if ($key) {
-                    $fields[$key] = ['label' => UserAuditHelper::getGridFieldLabel($key), 'value' => $value];
+                    $fields[$key] = [
+                        'label' => $item['label'] ?? UserAuditHelper::getGridFieldLabel($key),
+                        'value' => $value,
+                    ];
                 }
             }
 
-            $result[$rowNumber] = $fields;
+            /* Combine fields belonging to the same row */
+            $result[$rowNumber] = array_replace(
+                $result[$rowNumber] ?? [],
+                $fields
+            );
         }
 
         return $result;

@@ -242,7 +242,23 @@ class UserAuditHelper
     private static function cleanGridRow(array $row): array
     {
         $calibrationLabel = self::getCalibrationLabel(self::getCalibrationFrequency($row));
+        
+        /* Preserve grid row identity for audit comparison */
+        $rowId = $row['row_id'] ?? $row['_rowid'] ?? $row['row'] ?? null;
+
+        if (is_array($rowId)) {
+            $rowId = $rowId['value'] ?? null;
+        }
+
         $cleanRow = [];
+
+        if ($rowId !== null && $rowId !== '') {
+            $cleanRow[] = [
+                'key' => 'row',
+                'label' => 'Row',
+                'value' => $rowId,
+            ];
+        }
 
         foreach ($row as $columnKey => $column) {
             if (in_array(strtolower((string) $columnKey), self::GRID_SKIP_KEYS, true)) continue;

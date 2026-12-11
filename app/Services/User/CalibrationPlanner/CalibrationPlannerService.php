@@ -650,13 +650,13 @@ class CalibrationPlannerService
                 );
 
                 /*
-                * Compare dates using normalized format.
-                *
-                * 13/09/2026 == 2026-09-13
-                *
-                * Therefore a date format conversion alone
-                * will not create an audit change.
-                */
+                 * Compare dates using normalized format.
+                 *
+                 * 13/09/2026 == 2026-09-13
+                 *
+                 * Therefore a date format conversion alone
+                 * will not create an audit change.
+                 */
                 $oldCompareValue = self::normalizeGridDateValue(
                     $oldColumn
                 );
@@ -777,38 +777,62 @@ class CalibrationPlannerService
         return $value;
     }
 
-
-    /* build identity => row map for audit comparison */
+    /* Index grid rows for audit comparison */
     private static function indexGridRowsForAudit(array $rows): array
     {
         $result = [];
+
         foreach ($rows as $index => $row) {
-            $identity = self::getGridRowIdentity($row) ?? 'row_' . ($index + 1);
-            $result[$identity] = ['row' => $row, 'row_number' => $index + 1];
+            if (!is_array($row))
+                continue;
+
+            $identity = self::getGridRowIdentity($row)
+                ?? 'position_' . ($index + 1);
+
+            $result[$identity] = [
+                'row' => $row,
+                'row_number' => $index + 1,
+            ];
         }
+
         return $result;
     }
 
-    /* prefer equipment id or row id as a stable row identity, else null */
+    /* Resolve stable equipment identity */
     private static function getGridRowIdentity(array $row): ?string
     {
-        if (isset($row['equipmentInstrumentId'])) {
-            $value = self::extractGridColumnValue($row['equipmentInstrumentId']);
-            if ($value !== null && $value !== '')
-                return 'equipment_' . (string) $value;
+        $equipmentId = self::extractGridColumnValue(
+            $row['equipmentDbId'] ?? null
+        );
+
+        if ($equipmentId !== null && $equipmentId !== '') {
+            return 'equipment_db_' . (string) $equipmentId;
         }
-        if (isset($row['row_id']))
-            return 'row_' . (string) $row['row_id'];
-        if (isset($row['_rowId']))
-            return 'row_' . (string) $row['_rowId'];
+
+        $instrumentId = self::extractGridColumnValue(
+            $row['equipmentInstrumentId'] ?? null
+        );
+
+        if ($instrumentId !== null && $instrumentId !== '') {
+            return 'equipment_' . (string) $instrumentId;
+        }
 
         return null;
     }
 
-    /* fields skipped from grid audit logs */
+    /* Exclude internal grid fields from audit display */
     private static function isExcludedGridAuditField($key): bool
     {
-        return in_array($key, ['calibrationFrequencyStartDate'], true);
+        return in_array(strtolower((string) $key), [
+            'id',
+            'row_id',
+            '_rowid',
+            'grid_record_id',
+            'process_record_id',
+            'created_at',
+            'updated_at',
+            'calibrationfrequencystartdate',
+        ], true);
     }
 
     /* turn a full grid row into audit-log field entries */
@@ -839,24 +863,43 @@ class CalibrationPlannerService
         return self::formatFieldLabel($fallback);
     }
 
-    /* pull a plain scalar out of a grid column value */
+    /* Extract actual grid column value */
     private static function extractGridColumnValue($value)
     {
-        if (is_array($value) && array_key_exists('value', $value) && array_key_exists('label', $value)) {
-            return $value['value'];
+        if (is_array($value)) {
+            if (array_key_exists('value', $value)) {
+                return $value['value'];
+            }
+
+            if (array_key_exists('Value', $value)) {
+                return $value['Value'];
+            }
+
+            if (isset($value['name'])) {
+                return $value['name'];
+            }
+
+            if (empty($value)) {
+                return null;
+            }
         }
-        if (is_array($value) && isset($value['name']))
-            return $value['name'];
 
         return $value;
     }
 
-    /* strip internal/db fields before diffing or saving a grid row */
+    /* Remove internal grid fields */
     private static function removeGridTechnicalFields(array $row): array
     {
-        foreach (['id', '_rowId', 'row_id', 'grid_record_id', 'process_record_id', 'created_at', 'updated_at'] as $field) {
+        foreach ([
+            'id',
+            'grid_record_id',
+            'process_record_id',
+            'created_at',
+            'updated_at'
+        ] as $field) {
             unset($row[$field]);
         }
+
         return $row;
     }
 

@@ -48,9 +48,9 @@ class CalibrationManagementAuditService
                         "JSON_EXTRACT(new_value, '$.process_record_id') = ?",
                         [$id]
                     )->orWhereRaw(
-                        "JSON_EXTRACT(old_value, '$.process_record_id') = ?",
-                        [$id]
-                    );
+                            "JSON_EXTRACT(old_value, '$.process_record_id') = ?",
+                            [$id]
+                        );
                 });
 
             $checklistAuditQuery = Audit::with('user')
@@ -91,22 +91,26 @@ class CalibrationManagementAuditService
 
                 if (strtolower(trim($audit->action)) === 'activity performed') {
                     $activityRow = UserAuditHelper::prepareActivityAudit($audit, $oldValue, $newValue);
-                    if ($activityRow) $auditRows[] = $activityRow;
+                    if ($activityRow)
+                        $auditRows[] = $activityRow;
                     continue;
                 }
 
                 if ($audit->model === ProcessRecord::class) {
-                    foreach (self::prepareProcessAudit($audit, $oldValue, $newValue) as $row) $auditRows[] = $row;
+                    foreach (self::prepareProcessAudit($audit, $oldValue, $newValue) as $row)
+                        $auditRows[] = $row;
                     continue;
                 }
 
                 if ($audit->model === GridRecord::class) {
-                    foreach (self::prepareGridAudit($audit, $oldValue, $newValue) as $row) $auditRows[] = $row;
+                    foreach (self::prepareGridAudit($audit, $oldValue, $newValue) as $row)
+                        $auditRows[] = $row;
                     continue;
                 }
 
                 if ($audit->model === ChecklistRecord::class) {
-                    foreach (self::prepareChecklistAudit($audit, $oldValue, $newValue) as $row) $auditRows[] = $row;
+                    foreach (self::prepareChecklistAudit($audit, $oldValue, $newValue) as $row)
+                        $auditRows[] = $row;
                     continue;
                 }
             }
@@ -182,9 +186,9 @@ class CalibrationManagementAuditService
             'instrumentdetails',
         ];
 
-        $newVal = strtolower(trim((string)($row['new_value'] ?? '')));
-        $oldVal = strtolower(trim((string)($row['old_value'] ?? '')));
-        $module = strtolower(trim((string)($row['module'] ?? '')));
+        $newVal = strtolower(trim((string) ($row['new_value'] ?? '')));
+        $oldVal = strtolower(trim((string) ($row['old_value'] ?? '')));
+        $module = strtolower(trim((string) ($row['module'] ?? '')));
 
         /* strip "name : " prefix if present */
         $cleanNew = trim(preg_replace('/^name\s*[:=]\s*/i', '', $newVal));
@@ -196,8 +200,10 @@ class CalibrationManagementAuditService
         $isNewGridName = in_array($cleanNew, $knownGridNames);
         $isOldGridName = in_array($cleanOld, $knownGridNames);
 
-        if (($isNewGridName && ($oldVal === '' || $oldVal === '-' || $isOldGridName)) ||
-            ($isOldGridName && ($newVal === '' || $newVal === '-' || $isNewGridName))) {
+        if (
+            ($isNewGridName && ($oldVal === '' || $oldVal === '-' || $isOldGridName)) ||
+            ($isOldGridName && ($newVal === '' || $newVal === '-' || $isNewGridName))
+        ) {
             return true;
         }
 
@@ -221,11 +227,11 @@ class CalibrationManagementAuditService
         }
 
         $known = [
-            'calibrationResults'       => 'Calibration Results',
+            'calibrationResults' => 'Calibration Results',
             'masterInstrumentsDetails' => 'Master Instruments Details',
-            'masterInstruments'        => 'Master Instruments Details',
-            'instrumentDetails'        => 'Instrument Details',
-            'testResults'              => 'Test Results',
+            'masterInstruments' => 'Master Instruments Details',
+            'instrumentDetails' => 'Instrument Details',
+            'testResults' => 'Test Results',
         ];
 
         if (isset($known[$name])) {
@@ -241,7 +247,8 @@ class CalibrationManagementAuditService
     /* true if this key/value pair is just a grid name marker, not a real field */
     private static function isGridNameField($key, $val): bool
     {
-        if (empty($val) || !is_string($val)) return false;
+        if (empty($val) || !is_string($val))
+            return false;
 
         $knownGridNames = [
             'calibrationresults',
@@ -253,7 +260,7 @@ class CalibrationManagementAuditService
 
         $cleanVal = strtolower(str_replace(['_', '-', ' '], '', trim($val)));
         if (in_array($cleanVal, $knownGridNames)) {
-            if (in_array(strtolower((string)$key), ['name', 'grid_name', 'grid', 'table'])) {
+            if (in_array(strtolower((string) $key), ['name', 'grid_name', 'grid', 'table'])) {
                 return true;
             }
         }
@@ -261,39 +268,57 @@ class CalibrationManagementAuditService
         return false;
     }
 
-    /* unwrap a {value}/{name} column into its display value */
+    /* Extract actual field value without returning field metadata */
     private static function extractColumnValue($value)
     {
-        if (is_array($value)) {
-            if (array_key_exists('value', $value)) {
-                return $value['value'];
-            }
-            if (isset($value['name'])) {
-                return $value['name'];
-            }
+        if (!is_array($value)) {
+            return $value;
         }
 
-        return $value;
+        if (array_key_exists('value', $value)) {
+            return $value['value'];
+        }
+
+        if (array_key_exists('Value', $value)) {
+            return $value['Value'];
+        }
+
+        /* Return null when only field metadata exists */
+        if (
+            array_key_exists('key', $value) ||
+            array_key_exists('Key', $value) ||
+            array_key_exists('label', $value) ||
+            array_key_exists('Label', $value) ||
+            array_key_exists('field_key', $value) ||
+            array_key_exists('Field', $value)
+        ) {
+            return null;
+        }
+
+        return $value['name'] ?? $value['Name'] ?? $value;
     }
 
-    /* resolve the display label for a grid column */
+    /* Resolve stored field label for audit display */
     private static function getColumnLabel($column, $fallbackKey): string
     {
-        /* prefer the configured UI label over the stored audit label */
-        $custom = UserAuditHelper::getGridFieldLabel($fallbackKey);
+        if (is_array($column)) {
+            $label = $column['label'] ?? $column['Label'] ?? null;
 
-        if (!empty($custom)) {
-            return (string) $custom;
+            if (!empty($label) && strcasecmp(trim($label), (string) $fallbackKey) !== 0) {
+                return trim($label);
+            }
         }
 
-        if (is_array($column) && !empty($column['label'])) {
-            return (string) $column['label'];
+        $customLabel = UserAuditHelper::getGridFieldLabel($fallbackKey);
+
+        if (!empty($customLabel)) {
+            return (string) $customLabel;
         }
 
         return UserAuditHelper::formatAuditFieldLabel($fallbackKey);
     }
 
-    /* normalize a raw grid row (list or associative) into key => {label, value} */
+    /* Normalize grid row fields with stored labels */
     private static function normalizeRowFields($row): array
     {
         if (!is_array($row) || empty($row)) {
@@ -301,23 +326,35 @@ class CalibrationManagementAuditService
         }
 
         $fields = [];
+        $skipKeys = [
+            '_rowid',
+            'row_id',
+            'id',
+            'created_at',
+            'updated_at',
+            'rows',
+            'grid_record_id',
+            'process_record_id'
+        ];
 
-        $skipKeys = ['_rowId', 'row_id', 'id', 'created_at', 'updated_at', 'rows', 'grid_record_id', 'process_record_id'];
-
-        /* [{key,label,value}] / [{Key,Label,Value}] structure */
-        if (isset($row[0]) && is_array($row[0])) {
+        /* Normalize list-based grid fields */
+        if (array_is_list($row)) {
             foreach ($row as $field) {
                 if (!is_array($field)) {
                     continue;
                 }
 
-                $key = $field['key'] ?? $field['Key'] ?? $field['field_key'] ?? $field['Field'] ?? null;
+                $key = $field['key']
+                    ?? $field['Key']
+                    ?? $field['field_key']
+                    ?? $field['Field']
+                    ?? null;
 
-                if (!$key || in_array($key, $skipKeys, true)) {
+                if (!$key || in_array(strtolower($key), $skipKeys, true)) {
                     continue;
                 }
 
-                $value = array_key_exists('value', $field) ? $field['value'] : ($field['Value'] ?? null);
+                $value = self::extractColumnValue($field);
 
                 if (UserAuditHelper::isAuditEmptyValue($value)) {
                     continue;
@@ -327,41 +364,125 @@ class CalibrationManagementAuditService
                     continue;
                 }
 
-                $label = UserAuditHelper::getGridFieldLabel($key);
-
-                if (empty($label)) {
-                    $label = $field['label'] ?? $field['Label'] ?? UserAuditHelper::formatAuditFieldLabel($key);
-                }
-
                 $fields[$key] = [
-                    'label' => $label,
+                    'label' => self::getColumnLabel($field, $key),
                     'value' => $value,
                 ];
             }
+
             return $fields;
         }
 
-        /* normal associative grid row */
-        foreach ($row as $k => $v) {
-            if (in_array($k, $skipKeys, true)) {
+        /* Normalize associative grid fields */
+        foreach ($row as $key => $column) {
+            if (in_array(strtolower((string) $key), $skipKeys, true)) {
                 continue;
             }
 
-            $val = self::extractColumnValue($v);
+            $value = self::extractColumnValue($column);
 
-            if (UserAuditHelper::isAuditEmptyValue($val)) {
+            if (UserAuditHelper::isAuditEmptyValue($value)) {
                 continue;
             }
 
-            if (self::isGridNameField($k, $val)) {
+            if (self::isGridNameField($key, $value)) {
                 continue;
             }
 
-            $fields[$k] = [
-                'label' => self::getColumnLabel($v, $k),
-                'value' => $val,
+            $fields[$key] = [
+                'label' => self::getColumnLabel($column, $key),
+                'value' => $value,
             ];
         }
+
+        return $fields;
+    }
+
+    /* Normalize process data with stored field labels */
+    private static function normalizeProcessDataFields($processData): array
+    {
+        if (is_string($processData)) {
+            $processData = json_decode($processData, true);
+        }
+
+        if (!is_array($processData)) {
+            return [];
+        }
+
+        $fields = [];
+
+        foreach ($processData as $index => $field) {
+            if (is_array($field)) {
+                $key = $field['key']
+                    ?? $field['Key']
+                    ?? $field['field_key']
+                    ?? $field['Field']
+                    ?? (is_string($index) ? $index : null);
+
+                if (!$key) {
+                    continue;
+                }
+
+                $label = $field['label'] ?? $field['Label'] ?? null;
+                $value = array_key_exists('value', $field)
+                    ? $field['value']
+                    : ($field['Value'] ?? null);
+            } else {
+                if (!is_string($index)) {
+                    continue;
+                }
+
+                $key = $index;
+                $label = null;
+                $value = $field;
+            }
+
+            if (empty($label) || strcasecmp(trim($label), (string) $key) === 0) {
+                $label = self::formatProcessAuditFieldLabel($key);
+            }
+
+            $fields[$key] = [
+                'label' => $label,
+                'value' => $value,
+            ];
+        }
+
+        return $fields;
+    }
+
+    /* Resolve master instrument names in grid audit */
+    private static function resolveMasterInstrumentGridFields(array $fields, string $gridLabel): array
+    {
+        $normalized = preg_replace('/[^a-z0-9]/', '', strtolower($gridLabel));
+
+        if (
+            !in_array($normalized, [
+                'masterinstrumentsdetails',
+                'masterinstruments',
+            ], true)
+        ) {
+            return $fields;
+        }
+
+        foreach ($fields as $key => &$field) {
+            $fieldKey = preg_replace('/[^a-z0-9]/', '', strtolower((string) $key));
+
+            if (
+                in_array($fieldKey, [
+                    'name',
+                    'instrumentname',
+                    'masterinstrumentname',
+                    'equipmentinstrumentname',
+                ], true)
+            ) {
+                $field['value'] = self::resolveEquipmentInstrumentName(
+                    $field['value'] ?? null
+                );
+            }
+        }
+
+        unset($field);
+
         return $fields;
     }
 
@@ -526,13 +647,22 @@ class CalibrationManagementAuditService
                 $oldRow = $oldGridRows[$rowNumber] ?? null;
                 $newRow = $newGridRows[$rowNumber] ?? null;
 
-                $oldFields = $oldRow['fields'] ?? [];
-                $newFields = $newRow['fields'] ?? [];
+                /* Resolve master instrument names for audit display */
+                $oldFields = self::resolveMasterInstrumentGridFields(
+                    $oldRow['fields'] ?? [],
+                    $gridLabel
+                );
+
+                $newFields = self::resolveMasterInstrumentGridFields(
+                    $newRow['fields'] ?? [],
+                    $gridLabel
+                );
 
                 /* row deleted */
                 if ($oldRow !== null && $newRow === null) {
                     $oldDisplay = UserAuditHelper::formatGridFieldsForAudit($oldFields);
-                    if ($oldDisplay === null) continue;
+                    if ($oldDisplay === null)
+                        continue;
 
                     $rows[] = UserAuditHelper::makeAuditRow(
                         $audit,
@@ -548,7 +678,8 @@ class CalibrationManagementAuditService
                 /* row created */
                 if ($oldRow === null && $newRow !== null) {
                     $newDisplay = UserAuditHelper::formatGridFieldsForAudit($newFields);
-                    if ($newDisplay === null) continue;
+                    if ($newDisplay === null)
+                        continue;
 
                     $rows[] = UserAuditHelper::makeAuditRow(
                         $audit,
@@ -612,51 +743,82 @@ class CalibrationManagementAuditService
 
         return $rows;
     }
-
-    /* process record audit - process_data fields + top-level scalar fields */
+    /* Prepare process record audit with stored field labels */
     private static function prepareProcessAudit($audit, $oldValue, $newValue)
     {
         $oldValue = is_array($oldValue) ? $oldValue : [];
         $newValue = is_array($newValue) ? $newValue : [];
 
-        $oldData = UserAuditHelper::getProcessDataValues($oldValue['process_data'] ?? []);
-        $newData = UserAuditHelper::getProcessDataValues($newValue['process_data'] ?? []);
+        $oldData = self::normalizeProcessDataFields($oldValue['process_data'] ?? []);
+        $newData = self::normalizeProcessDataFields($newValue['process_data'] ?? []);
 
         $rows = [];
 
-        /* diff dynamic process_data fields */
-        foreach (array_unique(array_merge(array_keys($oldData), array_keys($newData))) as $label) {
-            $old = $oldData[$label] ?? null;
-            $new = $newData[$label] ?? null;
+        /* Compare dynamic process fields using technical keys */
+        $fieldKeys = array_unique(array_merge(
+            array_keys($oldData),
+            array_keys($newData)
+        ));
 
-            /* resolve equipment instrument name ids to the actual equipment name */
-            if (self::isEquipmentInstrumentNameField($label)) {
+        foreach ($fieldKeys as $key) {
+            $old = $oldData[$key]['value'] ?? null;
+            $new = $newData[$key]['value'] ?? null;
+
+            $label = $newData[$key]['label']
+                ?? $oldData[$key]['label']
+                ?? self::formatProcessAuditFieldLabel($key);
+
+            /* Resolve instrument name instead of ID */
+            if (self::isEquipmentInstrumentNameField($key)) {
                 $old = self::resolveEquipmentInstrumentName($old);
                 $new = self::resolveEquipmentInstrumentName($new);
             }
 
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
+            if (UserAuditHelper::auditValuesAreSame($old, $new)) {
+                continue;
+            }
+
+            if (
+                UserAuditHelper::isAuditEmptyValue($old) &&
+                UserAuditHelper::isAuditEmptyValue($new)
+            ) {
+                continue;
+            }
 
             $rows[] = UserAuditHelper::makeAuditRow(
                 $audit,
-                self::formatProcessAuditFieldLabel($label),
+                $label,
                 $old,
                 $new
             );
         }
 
-        /* diff remaining top-level fields */
-        foreach (array_unique(array_merge(array_keys($oldValue), array_keys($newValue))) as $field) {
-            if (in_array($field, ['process_data', 'record_number', 'short_description'])) continue;
+        /* Compare remaining top-level fields */
+        $topLevelFields = array_unique(array_merge(
+            array_keys($oldValue),
+            array_keys($newValue)
+        ));
+
+        foreach ($topLevelFields as $field) {
+            if (in_array($field, ['process_data', 'record_number', 'short_description'])) {
+                continue;
+            }
 
             $old = $oldValue[$field] ?? null;
             $new = $newValue[$field] ?? null;
 
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
+            if (UserAuditHelper::auditValuesAreSame($old, $new)) {
+                continue;
+            }
 
-            /* attachment fields get their own row, keyed by the actual field name */
+            if (
+                UserAuditHelper::isAuditEmptyValue($old) &&
+                UserAuditHelper::isAuditEmptyValue($new)
+            ) {
+                continue;
+            }
+
+            /* Prepare attachment audit rows */
             if ($field === 'attachments') {
                 foreach (self::prepareAttachmentAuditRows($audit, $old, $new) as $attachmentRow) {
                     $rows[] = $attachmentRow;
@@ -665,7 +827,12 @@ class CalibrationManagementAuditService
                 continue;
             }
 
-            $rows[] = UserAuditHelper::makeAuditRow($audit, FieldLabelHelper::getLabel('Process Record', $field), $old, $new);
+            $rows[] = UserAuditHelper::makeAuditRow(
+                $audit,
+                FieldLabelHelper::getLabel('Process Record', $field),
+                $old,
+                $new
+            );
         }
 
         return $rows;
@@ -715,25 +882,30 @@ class CalibrationManagementAuditService
             return $value;
         }
 
-        return InstrumentMaster::where('id', $value)->value('name') ?? $value;
+        /* Resolve instrument name with ID number */
+        $instrument = InstrumentMaster::where('id', $value)
+            ->first(['instrument_name', 'instrument_id_no']);
+
+        if (!$instrument) {
+            return $value;
+        }
+
+        return $instrument->instrument_name
+            . (!empty($instrument->instrument_id_no) ? ' (' . $instrument->instrument_id_no . ')' : '');
     }
 
-    /* use the configured display label for process audit fields */
+    /* Format process field label when stored label is unavailable */
     private static function formatProcessAuditFieldLabel($label): string
     {
-        $normalized = strtolower(
-            preg_replace('/[^a-z0-9]/', '', (string) $label)
-        );
+        $normalized = preg_replace('/[^a-z0-9]/', '', strtolower((string) $label));
 
-        if ($normalized === 'equipmentinstrumentname') {
-            return 'Equipment / Instrument Name';
-        }
+        $labels = [
+            'equipmentinstrumentname' => 'Equipment / Instrument Name',
+            'equipmentinstrumentid' => 'Equipment / Instrument ID',
+        ];
 
-        if ($normalized === 'equipmentinstrumentid') {
-            return 'Equipment / Instrument ID';
-        }
-
-        return (string) $label;
+        return $labels[$normalized]
+            ?? UserAuditHelper::formatAuditFieldLabel($label);
     }
 
     /* one audit row per attachment field */
@@ -859,13 +1031,16 @@ class CalibrationManagementAuditService
         $skip = ['id', 'row_id', 'checklist_record_id', 'process_record_id', 'created_at', 'updated_at'];
 
         foreach (array_unique(array_merge(array_keys($oldRow), array_keys($newRow))) as $key) {
-            if (in_array(strtolower($key), $skip)) continue;
+            if (in_array(strtolower($key), $skip))
+                continue;
 
             $old = $oldRow[$key] ?? null;
             $new = $newRow[$key] ?? null;
 
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
+            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new))
+                continue;
+            if (UserAuditHelper::auditValuesAreSame($old, $new))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow($audit, UserAuditHelper::formatAuditFieldLabel($key), $old, $new);
         }
