@@ -2,20 +2,16 @@
 
 namespace App\Services\UserReport;
 
+use App\Helpers\PdfHelper;
 use App\Helpers\ResponseHelper;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 
 class PreventiveMaintenancePlannerReportService
 {
-    /* external PDF service */
-    private const PDF_API_URL = 'http://23.80.83.128:3013/generate-pdf';
-
     /* max comment length */
     private const COMMENT_LIMIT = 150;
 
@@ -42,14 +38,8 @@ class PreventiveMaintenancePlannerReportService
     /* generate report */
     public static function generateReport($id)
     {
-        /* last step reached, written to the log if something fails */
-        $step = 'load record';
-
         try {
-
-            $record = ProcessRecord::with(['process', 'gridRecords'])->findOrFail($id);
-
-            $step = 'prepare report data';
+            $record = ProcessRecord::with(['process', 'department', 'gridRecords'])->findOrFail($id);
 
             /* process data */
             $processFields = [];
@@ -134,7 +124,6 @@ class PreventiveMaintenancePlannerReportService
                     'sections' => [
                         [
                             'type' => 'fields',
-                            // 'title' => 'System Information',
                             'fields' => $generalFields,
                         ],
                         [
@@ -216,60 +205,33 @@ class PreventiveMaintenancePlannerReportService
 
             $fileName = 'preventive-maintenance-planner-' . $record->id . '.pdf';
 
-            $step = 'render blade view';
-
-            /* render the report and keep it A4 landscape */
-            $htmlContent = view('Reports.User.PreventiveMaintenancePlannerReport', $data)->render();
-            $htmlContent = str_replace('</head>', '<style>@page { size: A4 landscape; }</style></head>', $htmlContent);
-
-            $step = 'call PDF API';
-
+            /* department shown in the PDF header (initiation department, else the record's department) */
             $department = self::getDepartmentName($processFields['initiationDepartment']['value'] ?? null)
-                ?: ($record->department?->name ?? 'N/A');
+                ?: ($record->department?->name ?? '');
 
-            /* generate the PDF through the PDF API */
-            $startedAt = microtime(true);
+            /* Generate report using the common PDF helper (same as the calibration planner) */
+            return PdfHelper::generate(
+                'Reports.User.PreventiveMaintenancePlannerReport',
+                $data,
+                $fileName,
+                [
+                    'recordNumber' => $processFields['recordNumber']['value'] ?? $record->id,
+                    'reportTitle' => $department,
+                    'heading' => $data['header']['report_title'] ?? '',
+                    'orientation' => 'landscape',
+                    'master' => false,
+                ],
+                static function () use ($data, $fileName) {
+                    $pdf = Pdf::loadView('Reports.User.PreventiveMaintenancePlannerReport', $data)
+                        ->setPaper('a4', 'landscape');
+                    $pdf->setOption('defaultFont', 'DejaVu Sans');
 
-            try {
-                $response = Http::connectTimeout(10)
-                    ->timeout(600)
-                    ->accept('application/pdf')
-                    ->asJson()
-                    ->post(self::PDF_API_URL, [
-                        'htmlContent'   => $htmlContent,
-                        'recordNumber'  => (string) ($processFields['recordNumber']['value'] ?? $record->id),
-                        'printedBy'     => auth()->user()?->name ?? 'Unknown User',
-                        'printedOn'     => now()->format('d/m/Y H:i:s'),
-                        'reportTitle'   => strtoupper((string) $department),
-                        'heading'       => $data['header']['report_title'],
-                        'reportCompany' => 'shilpa',
-                    ]);
-
-                $isPdf = str_starts_with($response->body(), '%PDF');
-
-                if ($response->ok() && $isPdf) {
-                    $disposition = request()->has('download') ? 'attachment' : 'inline';
-
-                    return response($response->body(), 200, [
-                        'Content-Type'        => 'application/pdf',
-                        'Content-Disposition' => $disposition . '; filename="' . $fileName . '"',
-                        'Cache-Control'       => 'no-store, no-cache, must-revalidate, max-age=0',
-                    ]);
+                    return $pdf->stream($fileName);
                 }
-            } catch (\Throwable $e) {
-            }
-
-            $step = 'local fallback PDF';
-
-            /* fallback when the PDF API fails: generate locally, as before */
-            $pdf = Pdf::loadView('Reports.User.PreventiveMaintenancePlannerReport', $data);
-            $pdf->setPaper('a4', 'landscape');
-            $pdf->setOption('defaultFont', 'DejaVu Sans');
-
-            $localPdf = $pdf->stream($fileName);
-
-            return $localPdf;
+            );
         } catch (\Throwable $e) {
+            report($e);
+
             return ResponseHelper::error(
                 'Failed to generate preventive maintenance planner report: ' . $e->getMessage(),
                 500
