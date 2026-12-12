@@ -382,7 +382,7 @@
                         <table class="review-row-table">
                             <tbody>
                                 <tr>
-                                    <td class="review-label">{{ $remarksRow['label'] ?? 'Remarks' }}</td>
+                                    <td class="review-label">{{ $remarksRow['label'] ?? 'Result' }}</td>
                                     <td class="review-value" colspan="3">
                                         <span class="{{ $remarksClass }}">{{ $remarksValue }}</span>
                                     </td>
@@ -390,7 +390,7 @@
                                 @if($remarksNote)
                                     <tr>
                                         <td colspan="4" style="background: #fff; color: #2a3a4d; font-size: 8px;">
-                                            <strong>Remarks:</strong> {{ $remarksNote }}
+                                            <strong>Result:</strong> {{ $remarksNote }}
                                         </td>
                                     </tr>
                                 @endif

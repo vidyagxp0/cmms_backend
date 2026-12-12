@@ -101,7 +101,10 @@ class CalibrationManagementReportService
                 'Attachment'
             );
 
-            /* remarks (pass / fail) */
+            /* result field */
+            if (isset($processFields['remarks'])) {
+                $processFields['remarks']['label'] = 'Result';
+            }
             $remarksRow = self::prepareReportFields(self::getFieldsByKeys($processFields, ['remarks']))[0] ?? null;
 
             $reviewRows = [
