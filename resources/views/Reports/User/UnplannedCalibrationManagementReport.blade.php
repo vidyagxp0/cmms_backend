@@ -469,7 +469,7 @@
                     @endif
                 @endforeach
 
-                {{-- Calibration remarks --}}
+                {{-- Calibration result --}}
                 @if($tabTitle === 'General Information' && !empty($remarksRow))
                     @php
                         $remarksValue = strtoupper(trim((string) ($remarksRow['value'] ?? '-')));
@@ -480,7 +480,7 @@
                         };
                         $remarksNote = match ($remarksValue) {
                             'PASS' => 'The Calibration Results found within of specified accuracy and calibration of instruments',
-                            'FAIL' => 'The Calibration Results found outside the specified accuracy of the instrument',
+                            'FAIL' => 'The Calibration Results found out of specified accuracy and calibration of instruments',
                             default => null,
                         };
                     @endphp
@@ -488,7 +488,7 @@
                         <table class="review-row-table">
                             <tbody>
                                 <tr>
-                                    <td class="review-label">{{ $remarksRow['label'] ?? 'Remarks' }}</td>
+                                    <td class="review-label">{{ $remarksRow['label'] ?? 'Result' }}</td>
                                     <td class="review-value" colspan="3">
                                         <span class="{{ $remarksClass }}">{{ $remarksValue }}</span>
                                     </td>
@@ -496,7 +496,7 @@
                                 @if($remarksNote)
                                     <tr>
                                         <td colspan="4" style="background: #fff; color: #2a3a4d; font-size: 8px;">
-                                            <strong>Remarks:</strong> {{ $remarksNote }}
+                                            <strong>Result:</strong> {{ $remarksNote }}
                                         </td>
                                     </tr>
                                 @endif

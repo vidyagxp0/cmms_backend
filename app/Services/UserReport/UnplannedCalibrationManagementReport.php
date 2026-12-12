@@ -78,6 +78,11 @@ class UnplannedCalibrationManagementReport
                 $processFields['previousCalibrationDate']['label'] = 'Calibration Done Date';
             }
 
+            /* Remarks is shown as Result in the report */
+            if (isset($processFields['remarks'])) {
+                $processFields['remarks']['label'] = 'Result';
+            }
+
             /* basic record information */
             $recordNumber = self::getProcessFieldValue($processFields, 'recordNumber');
             $siteLocationCode = self::getProcessFieldValue($processFields, 'siteLocationCode');
@@ -112,7 +117,7 @@ class UnplannedCalibrationManagementReport
                 self::getFieldsByKeys($processFields, ['remarks'])
             )[0] ?? [
                 'key' => 'remarks',
-                'label' => 'Remarks',
+                'label' => 'Result',
                 'value' => '-',
             ];
 
@@ -325,7 +330,7 @@ class UnplannedCalibrationManagementReport
 
                 if ($gridName === 'calibrationResults') {
                     $preparedRows = self::prepareCalibrationResultRows($preparedRows);
-                } elseif ($gridName === 'masterInstrumentsDetails') {
+                } elseif (in_array($gridName, ['masterInstrumentsDetails', 'testResults'], true)) {
                     $preparedRows = self::prepareMasterInstrumentRows($preparedRows);
                 }
 
@@ -460,32 +465,58 @@ class UnplannedCalibrationManagementReport
         return is_array($field) ? ($field['value'] ?? null) : $field;
     }
 
+    /* get a row value by key, ignoring key case */
+    private static function getRowValueCI($row, $lookupKey)
+    {
+        foreach ($row as $key => $field) {
+            if (strtolower((string) $key) === $lookupKey) {
+                return is_array($field) ? ($field['value'] ?? null) : $field;
+            }
+        }
+
+        return null;
+    }
+
+    /* "6", 6 or ['id' => 6] -> 6, anything else -> null */
+    private static function extractInstrumentId($value)
+    {
+        if (is_array($value)) {
+            $value = $value['id'] ?? $value['value'] ?? null;
+        }
+
+        $value = trim((string) $value);
+
+        return ctype_digit($value) ? (int) $value : null;
+    }
+
     /* Prepare master instrument detail rows */
     private static function prepareMasterInstrumentRows($rows)
     {
         $result = [];
+
+        /* Collect master instrument IDs stored in the Name column */
         $instrumentIds = [];
-
-        /* Collect master instrument IDs */
         foreach ($rows as $row) {
-            if (!is_array($row))
+            if (!is_array($row)) {
                 continue;
+            }
 
-            $instrumentId = self::getRowFieldValue($row, 'name');
+            $id = self::extractInstrumentId(self::getRowValueCI($row, 'name'));
 
-            if (is_numeric($instrumentId)) {
-                $instrumentIds[] = $instrumentId;
+            if ($id !== null) {
+                $instrumentIds[] = $id;
             }
         }
 
-        /* Fetch master instrument details */
+        /* Fetch master instruments in one query */
         $instruments = InstrumentMaster::whereIn('id', array_unique($instrumentIds))
             ->get()
             ->keyBy('id');
 
         foreach ($rows as $row) {
-            if (!is_array($row))
+            if (!is_array($row)) {
                 continue;
+            }
 
             $preparedRow = [];
             $accuracyValue = self::getRowFieldValue($row, 'accuracy');
@@ -497,53 +528,38 @@ class UnplannedCalibrationManagementReport
                     continue;
                 }
 
-                if (
-                    $accuracyValue !== null &&
-                    $accuracyValue !== '' &&
-                    preg_match('/^accuracy\d+$/i', $key)
-                ) {
+                if ($accuracyValue !== null && $accuracyValue !== '' && preg_match('/^accuracy\d+$/i', $key)) {
                     continue;
                 }
 
-                if (
-                    $rangeValue !== null &&
-                    $rangeValue !== '' &&
-                    preg_match('/^range\d+$/i', $key)
-                ) {
+                if ($rangeValue !== null && $rangeValue !== '' && preg_match('/^range\d+$/i', $key)) {
                     continue;
                 }
 
-                $fieldValue = self::getRowFieldValue($row, $key);
-                $lowerKey = strtolower($key);
+                $fieldValue = is_array($field) ? ($field['value'] ?? null) : $field;
+                $lowerKey = strtolower((string) $key);
 
-                /* Resolve master instrument name */
-                if ($lowerKey === 'name' && is_numeric($fieldValue)) {
-                    $instrument = $instruments->get($fieldValue);
+                /* Resolve master instrument name -> "Instrument Name (ID No.)" */
+                if ($lowerKey === 'name') {
+                    $instrumentId = self::extractInstrumentId($fieldValue);
 
-                    if ($instrument) {
-                        $instrumentName = $instrument->instrument_name;
-                        $instrumentCode = self::getRowFieldValue($row, 'IdNo')
-                            ?? $instrument->id_no
-                            ?? null;
+                    if ($instrumentId !== null) {
+                        $instrument = $instruments->get($instrumentId);
 
-                        $fieldValue = !empty($instrumentName)
-                            ? (!empty($instrumentCode)
-                                ? $instrumentName . ' (' . $instrumentCode . ')'
-                                : $instrumentName)
-                            : '-';
-                    } else {
-                        $fieldValue = '-';
+                        if ($instrument && !empty($instrument->instrument_name)) {
+                            $instrumentCode = self::getRowValueCI($row, 'idno') ?: $instrument->instrument_id_no;
+
+                            $fieldValue = !empty($instrumentCode)
+                                ? $instrument->instrument_name . ' (' . $instrumentCode . ')'
+                                : $instrument->instrument_name;
+                        } else {
+                            $fieldValue = '-';
+                        }
                     }
                 }
 
                 /* Format calibration dates */
-                if (
-                    in_array($lowerKey, [
-                        'calibrationdonedate',
-                        'calibrationnextduedate',
-                        'calibrationnewduedate',
-                    ], true)
-                ) {
+                if (in_array($lowerKey, ['calibrationdonedate', 'calibrationnextduedate', 'calibrationnewduedate'], true)) {
                     $fieldValue = self::formatReportDate($fieldValue);
                 }
 
@@ -725,10 +741,10 @@ class UnplannedCalibrationManagementReport
                 }
             } elseif ($key === 'instrumentName') {
                 if (is_numeric($value) && $value !== '') {
-                    $equipment = InstrumentMaster::find($value);
+                    $equipment = InstrumentMaster::find((int) $value);
 
                     if ($equipment) {
-                        $value = $equipment->name;
+                        $value = $equipment->instrument_name ?: '-';
                     }
                 }
 
