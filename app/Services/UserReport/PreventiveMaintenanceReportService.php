@@ -48,7 +48,7 @@ class PreventiveMaintenanceReportService
 
             $equipmentFields = self::prepareFields([
                 self::makeField('equipmentInstrumentName', 'Equipment Name', $fields['equipmentInstrumentName']['value'] ?? null),
-                self::makeField('equipmentInstrumentId', 'Equipment Code', $fields['equipmentInstrumentId']['value'] ?? null),
+                self::makeField('equipmentInstrumentId', 'Equipment ID', $fields['equipmentInstrumentId']['value'] ?? null),
                 self::makeField('block', 'Block', $fields['block']['value'] ?? null),
                 self::makeField('department', 'Department', $fields['department']['value'] ?? null),
                 self::makeField('location', 'Location', $fields['location']['value'] ?? null),

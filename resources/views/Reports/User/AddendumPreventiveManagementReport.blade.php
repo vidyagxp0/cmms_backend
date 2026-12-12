@@ -106,7 +106,7 @@
 
         /* Field tables */
         .data-table {
-            margin: 0 0 9px;
+            margin: 0 0 16px;
         }
 
         .data-table td,
@@ -346,90 +346,149 @@
                             <div class="empty-grid">No records available.</div>
                         @endif
                     </div>
-                    @elseif(!empty($section['fields']))
-                        <div class="section">
-                            @if(!empty($section['title']))
-                                <div class="section-heading">{{ $section['title'] }}</div>
-                            @endif
-                        {{-- Prepare field rows --}}
+                                    @elseif(!empty($section['fields']))
+                    <div class="section">
+                        @if(!empty($section['title']))
+                            <div class="section-heading">{{ $section['title'] }}</div>
+                        @endif
+
+                        {{-- Prepare field rows, split into separate tables per approval group --}}
                         @php
-                            $fieldRows = [];
+                            // Detect which approval group a field belongs to (user / hod / qa)
+                            $detectGroup = function ($field) {
+                                $text = strtolower(
+                                    (string) ($field['key'] ?? '') . ' ' . (string) ($field['label'] ?? '')
+                                );
+
+                                if (preg_match('/(^|[^a-z])qa([^a-z]|$)/', $text)) {
+                                    return 'qa';
+                                }
+
+                                if (preg_match('/(^|[^a-z])hod([^a-z]|$)/', $text)) {
+                                    return 'hod';
+                                }
+
+                                if (
+                                    str_contains($text, 'user department')
+                                    || str_contains($text, 'user_department')
+                                    || str_contains($text, 'reviewed by')
+                                    || preg_match('/select(ed)?[\s_]*(user)?[\s_]*department/', $text)
+                                ) {
+                                    return 'user';
+                                }
+
+                                return null;
+                            };
+
+                            $tableChunks = [];
+                            $currentRows = [];
                             $pendingFields = [];
+                            $currentGroup = null;
+
                             foreach ($section['fields'] as $field) {
+                                $group = $detectGroup($field);
+
+                                // Group changed -> close current table and start a new one
+                                if ($group !== null && $currentGroup !== null && $group !== $currentGroup) {
+                                    if (!empty($pendingFields)) {
+                                        $currentRows[] = $pendingFields;
+                                        $pendingFields = [];
+                                    }
+
+                                    if (!empty($currentRows)) {
+                                        $tableChunks[] = $currentRows;
+                                        $currentRows = [];
+                                    }
+                                }
+
+                                if ($group !== null) {
+                                    $currentGroup = $group;
+                                }
+
                                 $fieldKey = strtolower((string) ($field['key'] ?? ''));
                                 $isFullWidth = str_contains($fieldKey, 'selected_department')
                                     || $fieldKey === 'short_description'
                                     || $fieldKey === 'qa_approval_remark';
+
                                 if ($isFullWidth) {
                                     if (!empty($pendingFields)) {
-                                        $fieldRows[] = $pendingFields;
+                                        $currentRows[] = $pendingFields;
                                         $pendingFields = [];
                                     }
-                                    $fieldRows[] = [$field];
+                                    $currentRows[] = [$field];
                                 } else {
                                     $pendingFields[] = $field;
+
                                     if (count($pendingFields) === 2) {
-                                        $fieldRows[] = $pendingFields;
+                                        $currentRows[] = $pendingFields;
                                         $pendingFields = [];
                                     }
                                 }
                             }
+
                             if (!empty($pendingFields)) {
-                                $fieldRows[] = $pendingFields;
+                                $currentRows[] = $pendingFields;
+                            }
+
+                            if (!empty($currentRows)) {
+                                $tableChunks[] = $currentRows;
                             }
                         @endphp
-                        <table class="data-table">
-                            <colgroup>
-                                <col style="width:24%">
-                                <col style="width:26%">
-                                <col style="width:24%">
-                                <col style="width:26%">
-                            </colgroup>
-                            <tbody>
-                                @foreach($fieldRows as $fieldPair)
-                                    <tr>
-                                        @foreach($fieldPair as $field)
-                                            @php
-                                                $value = $field['value'] ?? null;
-                                                $key = strtolower((string) ($field['key'] ?? ''));
-                                                $label = strtolower((string) ($field['label'] ?? ''));
-                                                $isAttachment = str_contains($key, 'attachment') || str_contains($label, 'attachment');
-                                            @endphp
-                                            <td class="field-name">{{ $field['label'] ?? '-' }}</td>
-                                            <td class="field-value" @if(count($fieldPair) === 1) colspan="3" @endif>
-                                                @if($isAttachment)
-                                                    @if(is_array($value) && count($value))
-                                                        @foreach($value as $attachment)
-                                                            @if(is_array($attachment))
-                                                                @php
-                                                                    $attachmentName = $attachment['name'] ?? $attachment['file_name'] ?? 'Attachment';
-                                                                    $attachmentUrl = $attachment['url'] ?? null;
-                                                                @endphp
-                                                                <div class="attachment-item">
-                                                                    @if($attachmentUrl)
-                                                                        <a class="attachment-link" href="{{ $attachmentUrl }}">{{ $attachmentName }}</a>
-                                                                    @else
-                                                                        {{ $attachmentName }}
-                                                                    @endif
-                                                                </div>
-                                                            @elseif(is_string($attachment) && $attachment !== '')
-                                                                <div class="attachment-item">{{ $attachment }}</div>
-                                                            @endif
-                                                        @endforeach
+
+                        @foreach($tableChunks as $fieldRows)
+                            <table class="data-table">
+                                <colgroup>
+                                    <col style="width:24%">
+                                    <col style="width:26%">
+                                    <col style="width:24%">
+                                    <col style="width:26%">
+                                </colgroup>
+                                <tbody>
+                                    @foreach($fieldRows as $fieldPair)
+                                        <tr>
+                                            @foreach($fieldPair as $field)
+                                                @php
+                                                    $value = $field['value'] ?? null;
+                                                    $key = strtolower((string) ($field['key'] ?? ''));
+                                                    $label = strtolower((string) ($field['label'] ?? ''));
+                                                    $isAttachment = str_contains($key, 'attachment') || str_contains($label, 'attachment');
+                                                @endphp
+                                                <td class="field-name">{{ $field['label'] ?? '-' }}</td>
+                                                <td class="field-value" @if(count($fieldPair) === 1) colspan="3" @endif>
+                                                    @if($isAttachment)
+                                                        @if(is_array($value) && count($value))
+                                                            @foreach($value as $attachment)
+                                                                @if(is_array($attachment))
+                                                                    @php
+                                                                        $attachmentName = $attachment['name'] ?? $attachment['file_name'] ?? 'Attachment';
+                                                                        $attachmentUrl = $attachment['url'] ?? null;
+                                                                    @endphp
+                                                                    <div class="attachment-item">
+                                                                        @if($attachmentUrl)
+                                                                            <a class="attachment-link" href="{{ $attachmentUrl }}">{{ $attachmentName }}</a>
+                                                                        @else
+                                                                            {{ $attachmentName }}
+                                                                        @endif
+                                                                    </div>
+                                                                @elseif(is_string($attachment) && $attachment !== '')
+                                                                    <div class="attachment-item">{{ $attachment }}</div>
+                                                                @endif
+                                                            @endforeach
+                                                        @else
+                                                            {{ is_string($value) && $value !== '' ? $value : '-' }}
+                                                        @endif
+                                                    @elseif(is_array($value))
+                                                        {{ empty($value) ? '-' : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}
                                                     @else
-                                                        {{ is_string($value) && $value !== '' ? $value : '-' }}
+                                                        {{ $value !== null && $value !== '' ? $value : '-' }}
                                                     @endif
-                                                @elseif(is_array($value))
-                                                    {{ empty($value) ? '-' : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) }}
-                                                @else
-                                                    {{ $value !== null && $value !== '' ? $value : '-' }}
-                                                @endif
-                                            </td>
-                                        @endforeach
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+                                                </td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        @endforeach
                     </div>
                 @endif
             @endforeach
