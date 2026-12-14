@@ -24,6 +24,9 @@ use Carbon\Carbon;
 
 class CalibrationManagementService
 {
+    /* Format used when saving nextCalibrationDate in process_data */
+    private const NEXT_DATE_FORMAT = 'd/m/Y';
+
     /* store process record */
     public static function storeCalibrationManagementData(Request $request)
     {
@@ -54,7 +57,12 @@ class CalibrationManagementService
                 : []
             );
 
-            unset($field);
+            /* Next calibration date = parent planned date + interval by category */
+            $processData = self::applyNextCalibrationDate(
+                $processData,
+                $request->parent_id,
+                $request->row_id
+            );
 
             $processRecord = ProcessRecord::create([
                 'process_id' => $request->process_id,
@@ -257,6 +265,207 @@ class CalibrationManagementService
             }
             $gridRecord->setAttribute('grid_data', $groups);
         }
+    }
+
+    /* set nextCalibrationDate in the child's process_data from the parent planner row */
+    private static function applyNextCalibrationDate(
+        array $processData,
+        $parentId,
+        $rowId
+    ): array {
+        if (empty($parentId) || $rowId === null || $rowId === '') {
+            return $processData;
+        }
+
+        $parent = ProcessRecord::with('gridRecords')->find($parentId);
+
+        if (!$parent) {
+            return $processData;
+        }
+
+        $childRowId = trim((string) $rowId);
+        $plannedDate = null;
+        $category = null;
+
+        /* find the planner row with the same row_id (read only, parent is never changed) */
+        foreach ($parent->gridRecords as $parentGrid) {
+            $rows = self::flattenPlannerRows(
+                self::decodeMasterGrid($parentGrid->grid_data)
+            );
+
+            foreach ($rows as $index => $row) {
+                $parentRowId = self::readMasterField($row, 'row_id');
+
+                if ($parentRowId === null || $parentRowId === '') {
+                    $parentRowId = $index + 1;
+                }
+
+                if (trim((string) $parentRowId) !== $childRowId) {
+                    continue;
+                }
+
+                $plannedDate = self::readFirstField(
+                    $row,
+                    ['plannedDate', 'planned_date', 'plannedCalibrationDate']
+                );
+
+                $category = self::readFirstField(
+                    $row,
+                    ['category', 'instrumentCategory']
+                );
+
+                break 2;
+            }
+        }
+
+        /* category fallback: the child's own process_data */
+        if ($category === null || trim((string) $category) === '') {
+            foreach ($processData as $field) {
+                if (is_array($field) && ($field['key'] ?? null) === 'category') {
+                    $category = $field['value'] ?? null;
+                    break;
+                }
+            }
+        }
+
+        $months = self::getCalibrationIntervalMonths($category);
+        $planned = self::parsePlannerDate($plannedDate);
+
+        if ($months === null || $planned === null) {
+            return $processData;
+        }
+
+        $nextDate = $planned->copy()
+            ->addMonthsNoOverflow($months)
+            ->format(self::NEXT_DATE_FORMAT);
+
+        /* write into the child's process_data */
+        $found = false;
+
+        foreach ($processData as $index => $field) {
+            if (is_array($field) && ($field['key'] ?? null) === 'nextCalibrationDate') {
+                $processData[$index]['value'] = $nextDate;
+                $processData[$index]['label'] = $field['label'] ?? 'Calibration Next Due Date';
+                $found = true;
+                break;
+            }
+        }
+
+        if (!$found) {
+            $processData[] = [
+                'key' => 'nextCalibrationDate',
+                'label' => 'Calibration Next Due Date',
+                'value' => $nextDate,
+            ];
+        }
+
+        return $processData;
+    }
+
+    /* category -> months: Critical 6, Non Critical 12, Indicative 24 (null when unknown) */
+    private static function getCalibrationIntervalMonths($category): ?int
+    {
+        if (is_array($category)) {
+            $category = $category['value'] ?? $category['name'] ?? null;
+        }
+
+        $text = preg_replace('/[^a-z]/', '', strtolower(trim((string) $category)));
+
+        if (in_array($text, ['nc', 'noncritical'], true)) {
+            return 12;
+        }
+
+        if (in_array($text, ['c', 'critical'], true)) {
+            return 6;
+        }
+
+        if (in_array($text, ['i', 'ind', 'indicative'], true)) {
+            return 24;
+        }
+
+        return null;
+    }
+
+    /* planner date (Y-m-d, d/m/Y or d-m-Y, optional time) -> Carbon */
+    private static function parsePlannerDate($value): ?Carbon
+    {
+        $text = trim((string) $value);
+
+        if ($text === '') {
+            return null;
+        }
+
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $text, $m)) {
+            [$year, $month, $day] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } elseif (preg_match('/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/', $text, $m)) {
+            [$day, $month, $year] = [(int) $m[1], (int) $m[2], (int) $m[3]];
+        } else {
+            return null;
+        }
+
+        if (!checkdate($month, $day, $year)) {
+            return null;
+        }
+
+        return Carbon::create($year, $month, $day, 0, 0, 0, 'Asia/Kolkata');
+    }
+
+    /* planner grid may be a flat row list or named groups that hold "rows" */
+    private static function flattenPlannerRows(array $gridData): array
+    {
+        $rows = [];
+
+        foreach ($gridData as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            if (isset($item['rows']) && is_array($item['rows'])) {
+                foreach ($item['rows'] as $row) {
+                    if (is_array($row)) {
+                        $rows[] = $row;
+                    }
+                }
+
+                continue;
+            }
+
+            $rows[] = $item;
+        }
+
+        return $rows;
+    }
+
+    /* first non-empty value among several possible field names (key case ignored) */
+    private static function readFirstField(array $row, array $keys)
+    {
+        foreach ($keys as $key) {
+            $value = self::readFieldCaseInsensitive($row, $key);
+
+            if ($value !== null && trim((string) $value) !== '') {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /* read a grid field by key ignoring key case, unwrapping {key,label,value} */
+    private static function readFieldCaseInsensitive(array $row, string $key)
+    {
+        foreach ($row as $rowKey => $field) {
+            if (strtolower((string) $rowKey) !== strtolower($key)) {
+                continue;
+            }
+
+            while (is_array($field)) {
+                $field = $field['value'] ?? null;
+            }
+
+            return $field;
+        }
+
+        return null;
     }
 
     private static function decodeMasterGrid($value): array
