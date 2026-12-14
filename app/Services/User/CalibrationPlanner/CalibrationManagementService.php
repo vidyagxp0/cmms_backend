@@ -1538,9 +1538,18 @@ class CalibrationManagementService
 
             /* Update calibration done date on QA verification */
             if ((int) $activity->id === 13) {
+                $doneDate = $performedAt->copy()->timezone('Asia/Kolkata');
+
+                /* grid: master instruments done date (in-house) */
                 CalibrationDateHelper::updateCalibrationDoneDate(
                     $processRecord->id,
-                    $performedAt->copy()->timezone('Asia/Kolkata')->toDateString()
+                    $doneDate->toDateString()
+                );
+
+                /* process_data: previousCalibrationDate (needed for vendor, where the grid is empty) */
+                self::updatePreviousCalibrationDate(
+                    $processRecord,
+                    $doneDate->format('d/m/Y')
                 );
             }
 
@@ -1585,6 +1594,84 @@ class CalibrationManagementService
                 500
             );
         }
+    }
+
+    /* update previousCalibrationDate */
+    private static function updatePreviousCalibrationDate(
+        ProcessRecord $processRecord,
+        string $doneDate
+    ): void {
+        $processData = $processRecord->process_data;
+
+        if (is_string($processData)) {
+            $processData = json_decode($processData, true);
+        }
+
+        if (!is_array($processData)) {
+            $processData = [];
+        }
+
+        $found = false;
+        $oldDate = null;
+
+        foreach ($processData as $index => $field) {
+            if (
+                !is_array($field) ||
+                ($field['key'] ?? null) !== 'previousCalibrationDate'
+            ) {
+                continue;
+            }
+
+            $oldDate = $field['value'] ?? null;
+
+            $processData[$index]['value'] = $doneDate;
+            $processData[$index]['label'] = $field['label'] ?? 'Calibration Done Date';
+
+            $found = true;
+            break;
+        }
+
+        /* field missing from process_data: add it */
+        if (!$found) {
+            $processData[] = [
+                'key' => 'previousCalibrationDate',
+                'label' => 'Calibration Done Date',
+                'value' => $doneDate,
+            ];
+        }
+
+        if ($oldDate === $doneDate) {
+            return;
+        }
+
+        $processRecord->process_data = $processData;
+        $processRecord->save();
+
+        UserAuditHelper::log(
+            'Process Record',
+            'Updated',
+            'Calibration done date updated on QA verification.',
+            $processRecord->id,
+            [
+                'process_data' => [
+                    [
+                        'key' => 'previousCalibrationDate',
+                        'label' => 'Calibration Done Date',
+                        'value' => $oldDate,
+                    ]
+                ],
+            ],
+            [
+                'process_data' => [
+                    [
+                        'key' => 'previousCalibrationDate',
+                        'label' => 'Calibration Done Date',
+                        'value' => $doneDate,
+                    ]
+                ],
+            ],
+            ProcessRecord::class
+        );
     }
 
     /* Normalize calibration date field keys and labels */

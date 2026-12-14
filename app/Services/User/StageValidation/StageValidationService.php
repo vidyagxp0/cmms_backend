@@ -70,6 +70,7 @@ class StageValidationService
                         ],
                     ],
                 ],
+                'skip_named_grid_when' => ['calibrationType' => 'Vendor'],
             ],
             11 => [
                 'process_fields' => [
@@ -506,7 +507,10 @@ class StageValidationService
         }
 
         /* Validate named grid fields */
-        if (!empty($rules['named_grid_fields'])) {
+        if (
+            !empty($rules['named_grid_fields']) &&
+            !self::shouldSkipNamedGrid($rules, $processData)
+        ) {
             $validationError = self::validateNamedGridFields(
                 $processRecord,
                 $rules['named_grid_fields']
@@ -649,6 +653,27 @@ class StageValidationService
         }
 
         return null;
+    }
+
+    /* skip named grid validation when a process field matches */
+    private static function shouldSkipNamedGrid(array $rules, array $processData): bool
+    {
+        foreach ($rules['skip_named_grid_when'] ?? [] as $key => $expected) {
+            $value = self::getProcessFieldValue($processData, $key);
+
+            if (is_array($value)) {
+                $value = $value['value'] ?? $value['name'] ?? null;
+            }
+
+            if (
+                is_string($value) &&
+                mb_strtolower(trim($value)) === mb_strtolower(trim($expected))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function getProcessFieldValue(
