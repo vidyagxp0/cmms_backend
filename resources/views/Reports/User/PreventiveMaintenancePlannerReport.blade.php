@@ -328,7 +328,7 @@
                                         <tr>
                                             <th style="width: {{ $srWidth }}%">Sr. No.</th>
                                             <th style="width: {{ $nameWidth }}%">Equipment Name</th>
-                                            <th style="width: {{ $codeWidth }}%">Equipment Code</th>
+                                            <th style="width: {{ $codeWidth }}%">Equipment ID</th>
                                             <th style="width: {{ $locationWidth }}%">Location</th>
                                             <th style="width: {{ $labelWidth }}%">Calibration Dates</th>
                                             @foreach($plannerMonths as $month)

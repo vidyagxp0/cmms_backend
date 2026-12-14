@@ -12,6 +12,11 @@ use Throwable;
 
 class AddendumPreventiveManagementReport
 {
+    /* labels helper */
+    private const LABEL_OVERRIDES = [
+        'equipmentInstrumentId' => 'Equipment ID',
+    ];
+
     /* Generate addendum preventive maintenance report */
     public static function generateReport($id)
     {
@@ -407,7 +412,7 @@ class AddendumPreventiveManagementReport
         return is_scalar($value) ? (string) $value : '-';
     }
 
-    /* Map process data by key */
+    /* map process data by key */
     private static function mapProcessFields($value): array
     {
         $result = [];
@@ -420,11 +425,10 @@ class AddendumPreventiveManagementReport
 
             $result[$key] = [
                 'key' => $key,
-                'label' => $item['label'] ?? self::label($key),
+                'label' => self::LABEL_OVERRIDES[$key] ?? $item['label'] ?? self::label($key),
                 'value' => $item['value'] ?? null,
             ];
         }
-
         return $result;
     }
 
@@ -461,7 +465,8 @@ class AddendumPreventiveManagementReport
                     if (!isset($columns[$key])) {
                         $columns[$key] = [
                             'key' => $key,
-                            'label' => self::cleanLabel(is_array($field) ? ($field['label'] ?? self::label($key)) : self::label($key)),
+                            'label' => self::LABEL_OVERRIDES[$key]
+                                ?? self::cleanLabel(is_array($field) ? ($field['label'] ?? self::label($key)) : self::label($key)),
                         ];
                     }
 

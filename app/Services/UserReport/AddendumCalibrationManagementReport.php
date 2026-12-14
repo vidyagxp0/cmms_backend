@@ -48,9 +48,17 @@ class AddendumCalibrationManagementReport
             if (!is_array($recordAttachments)) {
                 $recordAttachments = [];
             }
+
             foreach ($processFields as $key => &$field) {
                 if (str_contains(strtolower($key), 'attachment')) {
-                    $field['value'] = self::getAttachmentsByField($recordAttachments, $key);
+                    $linked = self::getAttachmentsByField($recordAttachments, $key);
+
+                    if (!empty($linked)) {
+                        $field['value'] = $linked;
+                    } elseif (!is_array($field['value'])) {
+                        $field['value'] = [];
+                    }
+                    // else: keep the attachment array already stored in process_data
                 }
             }
             unset($field);
@@ -100,6 +108,8 @@ class AddendumCalibrationManagementReport
                 'previousCalibrationDate',
                 'nextCalibrationDate',
                 'category',
+                'calibrationType',
+                'certificateAttachment',
                 'remarks'
             ]));
 

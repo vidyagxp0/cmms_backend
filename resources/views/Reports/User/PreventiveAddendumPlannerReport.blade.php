@@ -299,7 +299,7 @@
                             <tr>
                                 <th style="width: 2.5%;">Sr.</th>
                                 <th style="width: 11%;">Equipment Name</th>
-                                <th style="width: 8%;">Equipment Code</th>
+                                <th style="width: 8%;">Equipment ID</th>
                                 <th style="width: 7%;">Location</th>
                                 <th style="width: 7%;">Schedule</th>
                                 @foreach($section['months'] ?? [] as $month)

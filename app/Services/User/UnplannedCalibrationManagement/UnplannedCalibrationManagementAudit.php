@@ -48,9 +48,9 @@ class UnplannedCalibrationManagementAudit
                         "JSON_EXTRACT(new_value, '$.process_record_id') = ?",
                         [$id]
                     )->orWhereRaw(
-                        "JSON_EXTRACT(old_value, '$.process_record_id') = ?",
-                        [$id]
-                    );
+                            "JSON_EXTRACT(old_value, '$.process_record_id') = ?",
+                            [$id]
+                        );
                 });
 
             $checklistAuditQuery = Audit::with('user')
@@ -91,22 +91,26 @@ class UnplannedCalibrationManagementAudit
 
                 if (strtolower(trim($audit->action)) === 'activity performed') {
                     $activityRow = UserAuditHelper::prepareActivityAudit($audit, $oldValue, $newValue);
-                    if ($activityRow) $auditRows[] = $activityRow;
+                    if ($activityRow)
+                        $auditRows[] = $activityRow;
                     continue;
                 }
 
                 if ($audit->model === ProcessRecord::class) {
-                    foreach (self::prepareProcessAudit($audit, $oldValue, $newValue) as $row) $auditRows[] = $row;
+                    foreach (self::prepareProcessAudit($audit, $oldValue, $newValue) as $row)
+                        $auditRows[] = $row;
                     continue;
                 }
 
                 if ($audit->model === GridRecord::class) {
-                    foreach (self::prepareGridAudit($audit, $oldValue, $newValue) as $row) $auditRows[] = $row;
+                    foreach (self::prepareGridAudit($audit, $oldValue, $newValue) as $row)
+                        $auditRows[] = $row;
                     continue;
                 }
 
                 if ($audit->model === ChecklistRecord::class) {
-                    foreach (self::prepareChecklistAudit($audit, $oldValue, $newValue) as $row) $auditRows[] = $row;
+                    foreach (self::prepareChecklistAudit($audit, $oldValue, $newValue) as $row)
+                        $auditRows[] = $row;
                     continue;
                 }
             }
@@ -182,9 +186,9 @@ class UnplannedCalibrationManagementAudit
             'instrumentdetails',
         ];
 
-        $newVal = strtolower(trim((string)($row['new_value'] ?? '')));
-        $oldVal = strtolower(trim((string)($row['old_value'] ?? '')));
-        $module = strtolower(trim((string)($row['module'] ?? '')));
+        $newVal = strtolower(trim((string) ($row['new_value'] ?? '')));
+        $oldVal = strtolower(trim((string) ($row['old_value'] ?? '')));
+        $module = strtolower(trim((string) ($row['module'] ?? '')));
 
         /* strip "name : " prefix if present */
         $cleanNew = trim(preg_replace('/^name\s*[:=]\s*/i', '', $newVal));
@@ -196,8 +200,10 @@ class UnplannedCalibrationManagementAudit
         $isNewGridName = in_array($cleanNew, $knownGridNames);
         $isOldGridName = in_array($cleanOld, $knownGridNames);
 
-        if (($isNewGridName && ($oldVal === '' || $oldVal === '-' || $isOldGridName)) ||
-            ($isOldGridName && ($newVal === '' || $newVal === '-' || $isNewGridName))) {
+        if (
+            ($isNewGridName && ($oldVal === '' || $oldVal === '-' || $isOldGridName)) ||
+            ($isOldGridName && ($newVal === '' || $newVal === '-' || $isNewGridName))
+        ) {
             return true;
         }
 
@@ -221,11 +227,11 @@ class UnplannedCalibrationManagementAudit
         }
 
         $known = [
-            'calibrationResults'       => 'Calibration Results',
+            'calibrationResults' => 'Calibration Results',
             'masterInstrumentsDetails' => 'Master Instruments Details',
-            'masterInstruments'        => 'Master Instruments Details',
-            'instrumentDetails'        => 'Instrument Details',
-            'testResults'              => 'Test Results',
+            'masterInstruments' => 'Master Instruments Details',
+            'instrumentDetails' => 'Instrument Details',
+            'testResults' => 'Test Results',
         ];
 
         if (isset($known[$name])) {
@@ -241,7 +247,8 @@ class UnplannedCalibrationManagementAudit
     /* true if this key/value pair is just a grid name marker, not a real field */
     private static function isGridNameField($key, $val): bool
     {
-        if (empty($val) || !is_string($val)) return false;
+        if (empty($val) || !is_string($val))
+            return false;
 
         $knownGridNames = [
             'calibrationresults',
@@ -253,12 +260,27 @@ class UnplannedCalibrationManagementAudit
 
         $cleanVal = strtolower(str_replace(['_', '-', ' '], '', trim($val)));
         if (in_array($cleanVal, $knownGridNames)) {
-            if (in_array(strtolower((string)$key), ['name', 'grid_name', 'grid', 'table'])) {
+            if (in_array(strtolower((string) $key), ['name', 'grid_name', 'grid', 'table'])) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /* fixed display labels for grid fields, matched ignoring key case / spaces / symbols */
+    private static function gridFieldLabelOverride($key): ?string
+    {
+        $normalized = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) $key));
+
+        $labels = [
+            'calibrationdonedate' => 'Calibration Done Date',
+            'calibrationnextduedate' => 'Calibration Next Due Date',
+            'calibrationnewduedate' => 'Calibration Next Due Date',
+            'idno' => 'ID No.',
+        ];
+
+        return $labels[$normalized] ?? null;
     }
 
     /* unwrap a {value}/{name} column into its display value */
@@ -279,6 +301,13 @@ class UnplannedCalibrationManagementAudit
     /* resolve the display label for a grid column */
     private static function getColumnLabel($column, $fallbackKey): string
     {
+        /* fixed labels first (e.g. calibrationdoneDATE -> Calibration Done Date) */
+        $override = self::gridFieldLabelOverride($fallbackKey);
+
+        if ($override !== null) {
+            return $override;
+        }
+
         /* prefer the configured UI label over the stored audit label */
         $custom = UserAuditHelper::getGridFieldLabel($fallbackKey);
 
@@ -319,6 +348,8 @@ class UnplannedCalibrationManagementAudit
 
                 $value = array_key_exists('value', $field) ? $field['value'] : ($field['Value'] ?? null);
 
+                $value = self::resolveGridInstrumentName($key, $value);
+
                 if (UserAuditHelper::isAuditEmptyValue($value)) {
                     continue;
                 }
@@ -327,7 +358,8 @@ class UnplannedCalibrationManagementAudit
                     continue;
                 }
 
-                $label = UserAuditHelper::getGridFieldLabel($key);
+                /* fixed labels first, then configured label, then the stored label */
+                $label = self::gridFieldLabelOverride($key) ?? UserAuditHelper::getGridFieldLabel($key);
 
                 if (empty($label)) {
                     $label = $field['label'] ?? $field['Label'] ?? UserAuditHelper::formatAuditFieldLabel($key);
@@ -348,6 +380,8 @@ class UnplannedCalibrationManagementAudit
             }
 
             $val = self::extractColumnValue($v);
+
+            $val = self::resolveGridInstrumentName($k, $val);
 
             if (UserAuditHelper::isAuditEmptyValue($val)) {
                 continue;
@@ -532,7 +566,8 @@ class UnplannedCalibrationManagementAudit
                 /* row deleted */
                 if ($oldRow !== null && $newRow === null) {
                     $oldDisplay = UserAuditHelper::formatGridFieldsForAudit($oldFields);
-                    if ($oldDisplay === null) continue;
+                    if ($oldDisplay === null)
+                        continue;
 
                     $rows[] = UserAuditHelper::makeAuditRow(
                         $audit,
@@ -548,7 +583,8 @@ class UnplannedCalibrationManagementAudit
                 /* row created */
                 if ($oldRow === null && $newRow !== null) {
                     $newDisplay = UserAuditHelper::formatGridFieldsForAudit($newFields);
-                    if ($newDisplay === null) continue;
+                    if ($newDisplay === null)
+                        continue;
 
                     $rows[] = UserAuditHelper::makeAuditRow(
                         $audit,
@@ -635,8 +671,10 @@ class UnplannedCalibrationManagementAudit
                 $new = self::resolveEquipmentInstrumentName($new);
             }
 
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
+            if (UserAuditHelper::auditValuesAreSame($old, $new))
+                continue;
+            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow(
                 $audit,
@@ -648,13 +686,16 @@ class UnplannedCalibrationManagementAudit
 
         /* diff remaining top-level fields */
         foreach (array_unique(array_merge(array_keys($oldValue), array_keys($newValue))) as $field) {
-            if (in_array($field, ['process_data', 'record_number', 'short_description'])) continue;
+            if (in_array($field, ['process_data', 'record_number', 'short_description']))
+                continue;
 
             $old = $oldValue[$field] ?? null;
             $new = $newValue[$field] ?? null;
 
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
+            if (UserAuditHelper::auditValuesAreSame($old, $new))
+                continue;
+            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new))
+                continue;
 
             /* attachment fields get their own row, keyed by the actual field name */
             if ($field === 'attachments') {
@@ -684,7 +725,7 @@ class UnplannedCalibrationManagementAudit
         ], true);
     }
 
-    /* resolve equipment instrument id to its actual name */
+    /* resolve equipment instrument id to "Instrument Name (ID No.)" */
     private static function resolveEquipmentInstrumentName($value)
     {
         if ($value === null || $value === '') {
@@ -715,7 +756,49 @@ class UnplannedCalibrationManagementAudit
             return $value;
         }
 
-        return InstrumentMaster::where('id', $value)->value('name') ?? $value;
+        $instrument = InstrumentMaster::select('id', 'instrument_name', 'instrument_id_no')->find((int) $value);
+
+        if (!$instrument || empty($instrument->instrument_name)) {
+            return $value;
+        }
+
+        return !empty($instrument->instrument_id_no)
+            ? $instrument->instrument_name . ' (' . $instrument->instrument_id_no . ')'
+            : $instrument->instrument_name;
+    }
+
+    /* grid "Name" column stores the InstrumentMaster id -> "Instrument Name (ID No.)" */
+    private static function resolveGridInstrumentName($key, $value)
+    {
+        if (strtolower((string) $key) !== 'name') {
+            return $value;
+        }
+
+        if (is_array($value)) {
+            $value = $value['id'] ?? $value['value'] ?? $value;
+        }
+
+        if (!is_scalar($value) || !ctype_digit(trim((string) $value))) {
+            return $value;
+        }
+
+        static $cache = [];
+
+        $id = (int) trim((string) $value);
+
+        if (!array_key_exists($id, $cache)) {
+            $instrument = InstrumentMaster::select('id', 'instrument_name', 'instrument_id_no')->find($id);
+
+            if ($instrument && !empty($instrument->instrument_name)) {
+                $cache[$id] = !empty($instrument->instrument_id_no)
+                    ? $instrument->instrument_name . ' (' . $instrument->instrument_id_no . ')'
+                    : $instrument->instrument_name;
+            } else {
+                $cache[$id] = null;
+            }
+        }
+
+        return $cache[$id] ?? $value;
     }
 
     /* use the configured display label for process audit fields */
@@ -859,13 +942,16 @@ class UnplannedCalibrationManagementAudit
         $skip = ['id', 'row_id', 'checklist_record_id', 'process_record_id', 'created_at', 'updated_at'];
 
         foreach (array_unique(array_merge(array_keys($oldRow), array_keys($newRow))) as $key) {
-            if (in_array(strtolower($key), $skip)) continue;
+            if (in_array(strtolower($key), $skip))
+                continue;
 
             $old = $oldRow[$key] ?? null;
             $new = $newRow[$key] ?? null;
 
-            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new)) continue;
-            if (UserAuditHelper::auditValuesAreSame($old, $new)) continue;
+            if (UserAuditHelper::isAuditEmptyValue($old) && UserAuditHelper::isAuditEmptyValue($new))
+                continue;
+            if (UserAuditHelper::auditValuesAreSame($old, $new))
+                continue;
 
             $rows[] = UserAuditHelper::makeAuditRow($audit, UserAuditHelper::formatAuditFieldLabel($key), $old, $new);
         }

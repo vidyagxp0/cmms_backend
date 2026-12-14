@@ -123,8 +123,8 @@ class ProcessRecordService
                 ->when($request->filled('child_type'), function ($query) use ($request) {
                     $query->whereIn('child_type', (array) $request->child_type);
                 })
-                ->when($request->from_date, fn($query) => $query->whereDate('initiation_date', '>=', $request->from_date))
-                ->when($request->to_date, fn($query) => $query->whereDate('initiation_date', '<=', $request->to_date))
+                ->when($request->start_date, fn($query) => $query->whereDate('initiation_date', '>=', $request->start_date))
+                ->when($request->end_date, fn($query) => $query->whereDate('initiation_date', '<=', $request->end_date))
                 ->orderBy('id', 'desc')
                 ->paginate($perPage);
 
