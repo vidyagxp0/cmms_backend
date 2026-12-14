@@ -3,6 +3,7 @@
 namespace App\Services\User\UnplannedCalibrationManagement;
 
 use App\Helpers\CalibrationDateHelper;
+use App\Helpers\CalibrationManagementNextDateHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
@@ -51,6 +52,13 @@ class UnplannedCalibrationManagementService
                 : [];
 
             unset($field);
+
+            /* Next calibration date = parent planned date + interval by category */
+            $processData = CalibrationManagementNextDateHelper::applyNextCalibrationDate(
+                $processData,
+                $request->parent_id,
+                $request->row_id
+            );
 
             $processRecord = ProcessRecord::create([
                 'process_id' => $request->process_id,
@@ -1409,9 +1417,16 @@ class UnplannedCalibrationManagementService
 
             /* Update calibration done date on QA verification */
             if ((int) $activity->id === 35) {
+                $doneDate = $performedAt->copy()->timezone('Asia/Kolkata');
+
                 CalibrationDateHelper::updateCalibrationDoneDate(
                     $processRecord->id,
-                    $performedAt->copy()->timezone('Asia/Kolkata')->toDateString()
+                    $doneDate->toDateString()
+                );
+
+                CalibrationManagementNextDateHelper::updatePreviousCalibrationDate(
+                    $processRecord,
+                    $doneDate->format('d/m/Y')
                 );
             }
 

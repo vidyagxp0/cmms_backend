@@ -3,6 +3,7 @@
 namespace App\Services\User\AddendumCalibrationManagementService;
 
 use App\Helpers\CalibrationDateHelper;
+use App\Helpers\CalibrationManagementNextDateHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
@@ -52,6 +53,15 @@ class AddendumCalibrationManagementRecord
                 : [];
 
             unset($field);
+
+            /* Next calibration date = parent due date + interval by category */
+            $processData = CalibrationManagementNextDateHelper::applyNextCalibrationDate(
+                $processData,
+                $request->parent_id,
+                $request->row_id,
+                ['calibrationNextDueDate', 'plannedDate'],
+                fn($date, $category) => AddendumCalibrationDetailService::calculateNextDueDate($date, $category)
+            );
 
             $processRecord = ProcessRecord::create([
                 'process_id' => $request->process_id,
@@ -1600,9 +1610,18 @@ class AddendumCalibrationManagementRecord
 
             /* Update calibration done date on QA verification */
             if ((int) $activity->id === 27) {
+                $doneDate = $performedAt->copy()->timezone('Asia/Kolkata');
+
+                /* grid: master instruments done date (in-house) */
                 CalibrationDateHelper::updateCalibrationDoneDate(
                     $processRecord->id,
-                    $performedAt->copy()->timezone('Asia/Kolkata')->toDateString()
+                    $doneDate->toDateString()
+                );
+
+                /* process_data: previousCalibrationDate (needed for vendor, where the grid is empty) */
+                CalibrationManagementNextDateHelper::updatePreviousCalibrationDate(
+                    $processRecord,
+                    $doneDate->format('d/m/Y')
                 );
             }
 

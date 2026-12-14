@@ -130,6 +130,7 @@ class StageValidationService
                         ],
                     ],
                 ],
+                'skip_named_grid_when' => ['calibrationType' => 'Vendor'],
             ],
             25 => [
                 'process_fields' => [
@@ -173,6 +174,7 @@ class StageValidationService
                         ],
                     ],
                 ],
+                'skip_named_grid_when' => ['calibrationType' => 'Vendor'],
             ],
             33 => [
                 'process_fields' => [
