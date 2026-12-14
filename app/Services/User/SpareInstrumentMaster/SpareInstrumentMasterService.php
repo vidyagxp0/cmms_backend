@@ -91,7 +91,7 @@ class SpareInstrumentMasterService
     public static function getSpareInstrumentById($id)
     {
         try {
-            $equipment = SpareInstrumentMaster::findOrFail($id);
+            $equipment = SpareInstrumentMaster::with('process', 'initiator', 'stage')->findOrFail($id);
 
             return ResponseHelper::success(
                 $equipment,

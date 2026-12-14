@@ -94,7 +94,7 @@ class FieldInstrumentMasterService
     public static function getEquipmentById($id)
     {
         try {
-            $equipment = FieldInstrumentMaster::findOrFail($id);
+            $equipment = FieldInstrumentMaster::with('process', 'initiator', 'stage')->findOrFail($id);
 
             return ResponseHelper::success(
                 $equipment,

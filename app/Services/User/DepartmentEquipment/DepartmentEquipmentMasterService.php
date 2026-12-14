@@ -75,7 +75,7 @@ class DepartmentEquipmentMasterService
     public static function getEquipmentById($id)
     {
         try {
-            $equipment = EquipmentMaster::findOrFail($id);
+            $equipment = EquipmentMaster::with('process', 'initiator', 'stage')->findOrFail($id);
 
             return ResponseHelper::success(
                 $equipment,
