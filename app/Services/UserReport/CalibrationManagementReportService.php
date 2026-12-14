@@ -55,10 +55,16 @@ class CalibrationManagementReportService
                 $recordAttachments = [];
             }
 
-            /* map attachments to process fields */
             foreach ($processFields as $key => &$field) {
-                if ($key === 'attachment' || str_contains(strtolower($key), 'attachment')) {
-                    $field['value'] = self::getAttachmentsByField($recordAttachments, $key);
+                if (str_contains(strtolower($key), 'attachment')) {
+                    $linked = self::getAttachmentsByField($recordAttachments, $key);
+
+                    if (!empty($linked)) {
+                        $field['value'] = $linked;
+                    } elseif (!is_array($field['value'])) {
+                        $field['value'] = [];
+                    }
+                    // else: keep the attachment array already stored in process_data
                 }
             }
             unset($field);
@@ -89,7 +95,7 @@ class CalibrationManagementReportService
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
                 'previousCalibrationDate', 'nextCalibrationDate', 'instrumentName', 'instrumentId', 'make',
                 'instrumentRange', 'model', 'operatingRange', 'leastCount', 'accuracy', 'calibrationTestPoints',
-                'location', 'envTemperature', 'envHumidity', 'category',
+                'location', 'envTemperature', 'envHumidity', 'category',  'calibrationType', 'certificateAttachment',
             ]));
 
             /* prepare comments and review rows */
