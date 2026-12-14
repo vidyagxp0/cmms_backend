@@ -55,6 +55,7 @@ class AddendumCalibrationManagementReport
 
                     if (!empty($linked)) {
                         $field['value'] = $linked;
+                    } elseif (!is_array($field['value'])) {
                         $field['value'] = [];
                     }
                     // else: keep the attachment array already stored in process_data
