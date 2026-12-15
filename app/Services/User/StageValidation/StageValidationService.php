@@ -323,17 +323,17 @@ class StageValidationService
             ],
             75 => [
                 'process_fields' => [
-                    'qa_approval_comments' => 'QA Approval Remark',
+                    'qa_approval_remark' => 'QA Approval Remark',
                 ],
-                // 'conditional_fields' => [
-                //     [
-                //         'when_key'   => 'qa_approval_comments',
-                //         'when_value' => 'If Any Other',
-                //         'required'   => [
-                //             'qa_approval_comments' => 'QA Approval Comments',
-                //         ],
-                //     ],
-                // ],
+                'conditional_fields' => [
+                    [
+                        'when_key'   => 'qa_approval_remark',
+                        'when_value' => 'If Any Other',
+                        'required'   => [
+                            'qa_approval_comments' => 'QA Approval Comments',
+                        ],
+                    ],
+                ],
             ],
         ],
 
