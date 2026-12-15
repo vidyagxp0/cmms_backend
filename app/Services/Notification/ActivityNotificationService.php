@@ -265,11 +265,27 @@ class ActivityNotificationService
         if (!$notification->wasRecentlyCreated) {
             return;
         }
-        try {
-            Mail::to($user->email)->send(new ActivityNotification($details));
-            $notification->update(['mailed_at' => now()]);
-        } catch (\Throwable $e) {
-            \Log::error('ACTIVITY MAIL ERROR', ['user_id' => $user->id, 'message' => $e->getMessage()]);
+
+        $send = static function () use ($user, $details, $notification): void {
+            try {
+                Mail::to($user->email)->send(new ActivityNotification($details));
+                $notification->update(['mailed_at' => now()]);
+            } catch (\Throwable $e) {
+                \Log::error('ACTIVITY MAIL ERROR', ['user_id' => $user->id, 'message' => $e->getMessage()]);
+            }
+        };
+
+        /*
+         * The notification row (in-app notification) is stored synchronously above.
+         * The SMTP round-trip is non-critical (failures were always swallowed), so for HTTP
+         * requests it runs after the response has been sent (PHP-FPM fastcgi_finish_request),
+         * instead of blocking the stage-move API once per recipient. Console / queue contexts
+         * send immediately, exactly as before.
+         */
+        if (app()->runningInConsole()) {
+            $send();
+        } else {
+            app()->terminating($send);
         }
     }
 

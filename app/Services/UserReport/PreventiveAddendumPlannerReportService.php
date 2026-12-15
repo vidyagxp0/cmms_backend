@@ -98,7 +98,7 @@ class PreventiveAddendumPlannerReportService
             /* Resolve selected department */
             $departmentId = self::value($processFields, 'master_department');
             $departmentName = is_numeric($departmentId)
-                ? Department::find($departmentId)?->name
+                ? \App\Support\RequestCache::remember('report.department_model.' . $departmentId, fn() => Department::find($departmentId))?->name
                 : $departmentId;
             $instrumentFields = self::prepareFields([
                 [

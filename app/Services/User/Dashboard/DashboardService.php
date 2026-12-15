@@ -8,11 +8,12 @@ class DashboardService
 {
     public function getDashboardCounts()
     {
+        /* COUNT(*) in the database instead of loading every master row into memory */
         $instrumentMasters = [
-            'master_instruments' => DB::table('instrument_masters')->get()->count(),
-            'field_instruments' => DB::table('field_instrument_masters')->get()->count(),
-            'spare_instruments' => DB::table('spare_instrument_masters')->get()->count(),
-            'equipment_master' => DB::table('equipment_masters')->get()->count(),
+            'master_instruments' => DB::table('instrument_masters')->count(),
+            'field_instruments' => DB::table('field_instrument_masters')->count(),
+            'spare_instruments' => DB::table('spare_instrument_masters')->count(),
+            'equipment_master' => DB::table('equipment_masters')->count(),
         ];
 
         $processNames = [
@@ -31,25 +32,38 @@ class DashboardService
 
         $processStageIds = $this->getProcessStageIds();
 
-        foreach ($processes as $process) {
-            $records = DB::table('process_records')
-                ->where('process_id', $process->id)
-                ->get();
+        /* one grouped query for all processes: [process_id][stage_id] => count (was one full SELECT * per process) */
+        $stageCounts = [];
 
+        if ($processes->isNotEmpty()) {
+            DB::table('process_records')
+                ->select('process_id', 'stage_id', DB::raw('COUNT(*) as aggregate'))
+                ->whereIn('process_id', $processes->pluck('id')->all())
+                ->groupBy('process_id', 'stage_id')
+                ->get()
+                ->each(function ($row) use (&$stageCounts) {
+                    $stageCounts[$row->process_id][$row->stage_id ?? ''] = (int) $row->aggregate;
+                });
+        }
+
+        foreach ($processes as $process) {
             $stageIds = $processStageIds[$process->name] ?? [
                 'Opened' => [],
                 'Closed - Done' => [],
             ];
 
-            $total = $records->count();
+            $total = 0;
             $Opened = 0;
             $closed = 0;
 
-            foreach ($records as $record) {
-                if (in_array($record->stage_id, $stageIds['Opened'])) {
-                    $Opened++;
-                } elseif (in_array($record->stage_id, $stageIds['Closed - Done'])) {
-                    $closed++;
+            foreach ($stageCounts[$process->id] ?? [] as $stageId => $count) {
+                $total += $count;
+                $stageId = $stageId === '' ? null : $stageId;
+
+                if (in_array($stageId, $stageIds['Opened'])) {
+                    $Opened += $count;
+                } elseif (in_array($stageId, $stageIds['Closed - Done'])) {
+                    $closed += $count;
                 }
             }
 

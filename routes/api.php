@@ -115,7 +115,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/store-calibration-management-record', [CalibrationManagementController::class, 'store'])->name('store-calibration-management-record');
         Route::get('/show-calibration-management-record/{id}', [CalibrationManagementController::class, 'show'])->name('show-calibration-management-record');
         Route::put('/update-calibration-management-record/{id}', [CalibrationManagementController::class, 'update'])->name('update-calibration-management-record');
-        Route::post('/calibrationManagement-record-stage/{id}',[CalibrationManagementController::class, 'moveStage'])->name('calibrationManagement-record-stage');
+        Route::post('/calibrationManagement-record-stage/{id}',[CalibrationManagementController::class, 'moveStage'])->name('calibration-management.record-stage');
         Route::get('/calibration-management-singleReport/{id}', [CalibrationManagementController::class, 'calibrationManagementSingleReport'])->name('calibration-management-singleReport');
         Route::get('/calibration-management-audit/{id}', [CalibrationManagementController::class, 'calibrationManagementAudit'])->name('calibration-management-audit');
 
@@ -159,7 +159,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/equipment-master-detail/{id}',[EquipmentMasterController::class, 'show'])->name('equipment-master-detail');
         Route::put('/update-master-equipment/{id}',[EquipmentMasterController::class, 'update'])->name('update-master-equipment');
         Route::get('/equipment-master-checklist/{equipmentId}/{frequency}', [EquipmentMasterController::class, 'getChecklistByFrequency'])->name('equipment-master-checklist');
-        Route::get('/instruments/audit-trail/{id}', [EquipmentMasterController::class, 'getInstrumentAuditTrail'])->name('instrument.audit.details');
+        Route::get('/instruments/audit-trail/{id}', [EquipmentMasterController::class, 'getInstrumentAuditTrail'])->name('instrument-master.audit.details');
         Route::post('/instrument-master-record-stage/{id}',[EquipmentMasterController::class, 'moveStage'])->name('instrument-master-record-stage');
         Route::get('/instrument-record-permission/{recordId}',[EquipmentMasterController::class, 'checkInstrumentRecordPermission'])->name('instrument-record-permission');
         Route::get('/instrument-singleReport/{id}',[EquipmentMasterController::class, 'instrumentSingleReport'])->name('instrument-singleReport');
@@ -171,7 +171,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/fields-instrument-master-detail/{id}',[FieldInstrumentMasterController::class, 'show'])->name('fields-instrument-master-detail');
         Route::put('/update-master-fields-instrument/{id}',[FieldInstrumentMasterController::class, 'update'])->name('update-master-fields-instrument');
         Route::get('/fields-instrument-master-checklist/{equipmentId}/{frequency}', [FieldInstrumentMasterController::class, 'getChecklistByFrequency'])->name('fields-instrument-master-checklist');
-        Route::get('/fields-instruments/audit-trail/{id}', [FieldInstrumentMasterController::class, 'getFieldInstrumentAuditTrail'])->name('instrument.audit.details');
+        Route::get('/fields-instruments/audit-trail/{id}', [FieldInstrumentMasterController::class, 'getFieldInstrumentAuditTrail'])->name('field-instrument.audit.details');
         Route::post('/fields-instrument-record-stage/{id}',[FieldInstrumentMasterController::class, 'moveStage'])->name('fields-instrument-record-stage');
         Route::get('/fieldInstrument-singleReport/{id}',[FieldInstrumentMasterController::class, 'fieldInstrumentSingleReport'])->name('fieldInstrument-singleReport');
         Route::get('/field-instrument-record-permission/{recordId}',[FieldInstrumentMasterController::class, 'checkFieldInstrumentRecordPermission'])->name('field-instrument-record-permission');

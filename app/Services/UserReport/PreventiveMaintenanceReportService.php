@@ -380,7 +380,7 @@ class PreventiveMaintenanceReportService
     private static function resolveDepartment($value)
     {
         if (is_numeric($value)) {
-            return Department::whereKey((int) $value)->value('name') ?? $value;
+            return \App\Support\RequestCache::remember('report.department_name.' . (int) $value, fn() => Department::whereKey((int) $value)->value('name')) ?? $value;
         }
 
         if (is_array($value)) {

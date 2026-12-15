@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class GridRecord extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $fillable = [
         'process_record_id',
         'grid_data',

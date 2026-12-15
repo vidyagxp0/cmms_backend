@@ -804,7 +804,7 @@ class FieldInstrumentCalibrationPlanner
     {
         DB::beginTransaction();
         try {
-            $processRecord = ProcessRecord::with(['process', 'stage', 'department', 'initiator'])->findOrFail($id);
+            $processRecord = ProcessRecord::with(['process', 'stage', 'department', 'initiator'])->lockForUpdate()->findOrFail($id);
 
             /* activity must be active and valid for the record's current stage */
             $activity = Activity::with(['fromStage', 'toStage'])

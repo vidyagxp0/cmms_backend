@@ -1086,7 +1086,7 @@ class PreventiveMaintenanceService
                 'stage',
                 'department',
                 'initiator',
-            ])->findOrFail($id);
+            ])->lockForUpdate()->findOrFail($id);
 
             /* get activity details */
             $activity = Activity::with([

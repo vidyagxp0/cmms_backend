@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class RecordActivityHistory extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $fillable = [
         'process_record_id',
         'activity_id',

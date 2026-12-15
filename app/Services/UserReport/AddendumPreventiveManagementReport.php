@@ -51,7 +51,7 @@ class AddendumPreventiveManagementReport
             foreach ($departmentKeys as $key) {
                 if (isset($fields[$key]) && is_numeric($fields[$key]['value'])) {
                     $departmentId = $fields[$key]['value'];
-                    $fields[$key]['value'] = \App\Models\Department::find($departmentId)?->name ?? $departmentId;
+                    $fields[$key]['value'] = \App\Support\RequestCache::remember('report.department_model.' . $departmentId, fn() => \App\Models\Department::find($departmentId))?->name ?? $departmentId;
                 }
             }
 

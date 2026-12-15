@@ -597,7 +597,7 @@ class AddendumCalibrationManagementReport
                 }
             } elseif ($key === 'instrumentName') {
                 if (is_numeric($value) && $value !== '') {
-                    $equipment = InstrumentMaster::find($value);
+                    $equipment = \App\Support\RequestCache::remember('report.instrument_master.' . $value, fn() => InstrumentMaster::find($value));
                     if ($equipment) {
                         $value = $equipment->instrument_name ?? $equipment->name ?? '-';
                     }

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Process extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $fillable = [
         'name',
         'is_child',

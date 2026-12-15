@@ -756,7 +756,11 @@ class UnplannedCalibrationManagementAudit
             return $value;
         }
 
-        $instrument = InstrumentMaster::select('id', 'instrument_name', 'instrument_id_no')->find((int) $value);
+        /* memoized per request: the same instrument id repeats across audit rows and grid fields */
+        $instrument = \App\Support\RequestCache::remember(
+            'audit.instrument_master_full.' . (int) $value,
+            fn() => InstrumentMaster::select('id', 'instrument_name', 'instrument_id_no')->find((int) $value)
+        );
 
         if (!$instrument || empty($instrument->instrument_name)) {
             return $value;

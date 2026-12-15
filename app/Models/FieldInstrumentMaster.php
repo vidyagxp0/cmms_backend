@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class FieldInstrumentMaster extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $table = 'field_instrument_masters';
 
     protected $fillable = [

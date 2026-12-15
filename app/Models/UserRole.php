@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserRole extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $table = 'user_roles';
 
     protected $fillable = [

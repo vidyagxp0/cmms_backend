@@ -707,7 +707,7 @@ class CalibrationManagementReportService
         static $cache = [];
 
         if (!array_key_exists($value, $cache)) {
-            $instrument = InstrumentMaster::find((int) $value);
+            $instrument = \App\Support\RequestCache::remember('report.instrument_master.' . (int) $value, fn() => InstrumentMaster::find((int) $value));
 
             $cache[$value] = $instrument
                 ? ($instrument->instrument_name ?? $instrument->name ?? $value)

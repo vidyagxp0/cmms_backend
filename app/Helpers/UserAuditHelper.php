@@ -7,6 +7,7 @@ use App\Models\Department;
 use App\Models\Process;
 use App\Models\Stage;
 use App\Models\User;
+use App\Support\RequestCache;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -29,9 +30,6 @@ class UserAuditHelper
         'updated_at',
         'calibrationfrequencystartdate',
     ];
-
-    /* per-request cache so the same lookup never hits the DB twice */
-    private static array $departmentNameCache = [];
 
     /* create an audit log entry */
     public static function log(
@@ -521,26 +519,23 @@ class UserAuditHelper
     {
         if (!$id) return null;
 
-        if (!array_key_exists($id, self::$departmentNameCache)) {
-            self::$departmentNameCache[$id] = Department::where('id', $id)->value('name');
-        }
-
-        return self::$departmentNameCache[$id];
+        return RequestCache::remember('audit.department.' . $id, fn() => Department::where('id', $id)->value('name'));
     }
 
+    /* id => name lookups are memoized per request: an audit resolves the same ids for old and new values */
     private static function getUserName($id)
     {
-        return $id ? User::where('id', $id)->value('name') : null;
+        return $id ? RequestCache::remember('audit.user.' . $id, fn() => User::where('id', $id)->value('name')) : null;
     }
 
     private static function getProcessName($id)
     {
-        return $id ? Process::where('id', $id)->value('name') : null;
+        return $id ? RequestCache::remember('audit.process.' . $id, fn() => Process::where('id', $id)->value('name')) : null;
     }
 
     private static function getStageName($id)
     {
-        return $id ? Stage::where('id', $id)->value('name') : null;
+        return $id ? RequestCache::remember('audit.stage.' . $id, fn() => Stage::where('id', $id)->value('name')) : null;
     }
 
     /* check for null / blank string / empty array */

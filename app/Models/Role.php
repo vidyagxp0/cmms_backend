@@ -8,6 +8,8 @@ use App\Models\Department;
 
 class Role extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $fillable = [
         'department_id',
         'name',

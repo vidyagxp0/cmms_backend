@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class UserActivityLog extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $fillable = [
         'user_id',
         'login_time',

@@ -53,6 +53,13 @@ return [
     'expiration' => null,
 
     /*
+    | Minimum seconds between two writes of personal_access_tokens.last_used_at
+    | for the same token (App\Models\PersonalAccessToken). 0 = write on every request.
+    */
+
+    'last_used_throttle' => (int) env('SANCTUM_LAST_USED_THROTTLE', 60),
+
+    /*
     |--------------------------------------------------------------------------
     | Token Prefix
     |--------------------------------------------------------------------------

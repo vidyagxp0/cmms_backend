@@ -54,7 +54,7 @@ class UnplannedCalibrationReportService
             foreach (['master_department', 'user_dept_selected_department'] as $key) {
                 $departmentId = self::getProcessFieldValue($processFields, $key);
                 if (is_numeric($departmentId)) {
-                    $processFields[$key]['value'] = Department::find($departmentId)?->name ?? $departmentId;
+                    $processFields[$key]['value'] = \App\Support\RequestCache::remember('report.department_model.' . $departmentId, fn() => Department::find($departmentId))?->name ?? $departmentId;
                 }
             }
 

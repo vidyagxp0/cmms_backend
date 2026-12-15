@@ -23,3 +23,25 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Compress text/JSON API responses (listing payloads shrink ~85-90%).
+# Inert unless mod_deflate is loaded. PDFs, images and archives are already
+# compressed and are intentionally not listed.
+<IfModule mod_deflate.c>
+    <IfModule mod_filter.c>
+        AddOutputFilterByType DEFLATE application/json application/javascript text/html text/plain text/css text/xml application/xml image/svg+xml
+    </IfModule>
+</IfModule>
+
+# Files served directly by Apache (not through Laravel). Uploaded record
+# attachments and report images are business data: no shared cache (proxy/CDN)
+# may store them, and browsers must not reuse a stale copy. Responses produced
+# by Laravel get their headers from App\Http\Middleware\PreventStaleResponses.
+# Inert unless mod_headers is loaded.
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#^/uploads/#">
+        Header set Cache-Control "no-store, no-cache, must-revalidate, private, max-age=0"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+    </If>
+</IfModule>

@@ -221,7 +221,7 @@
             <div class="header-right">
                 <div class="logo-box">
                     <div class="logo-box-inner">
-                        <img src="{{ public_path('uploads/ReportLogo/vidyagxp_logo.png') }}" alt="Logo">
+                        <img src="{{ public_path('uploads/ReportLogo/vidyagxp_logo_flat.png') }}" alt="Logo">
                     </div>
                 </div>
             </div>

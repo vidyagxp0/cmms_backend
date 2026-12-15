@@ -749,7 +749,7 @@ class UnplannedCalibrationManagementReport
                 }
             } elseif ($key === 'instrumentName') {
                 if (is_numeric($value) && $value !== '') {
-                    $equipment = InstrumentMaster::find((int) $value);
+                    $equipment = \App\Support\RequestCache::remember('report.instrument_master.' . (int) $value, fn() => InstrumentMaster::find((int) $value));
 
                     if ($equipment) {
                         $value = $equipment->instrument_name ?: '-';

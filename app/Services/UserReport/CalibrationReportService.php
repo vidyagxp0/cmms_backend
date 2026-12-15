@@ -274,7 +274,7 @@ class CalibrationReportService
             if ($item === null || $item === '') continue;
 
             $names[] = is_numeric($item)
-                ? (Department::whereKey((int) $item)->value('name') ?? $item)
+                ? (\App\Support\RequestCache::remember('report.department_name.' . (int) $item, fn() => Department::whereKey((int) $item)->value('name')) ?? $item)
                 : $item;
         }
 

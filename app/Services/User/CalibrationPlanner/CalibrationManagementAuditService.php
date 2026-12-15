@@ -883,8 +883,11 @@ class CalibrationManagementAuditService
         }
 
         /* Resolve instrument name with ID number */
-        $instrument = InstrumentMaster::where('id', $value)
-            ->first(['instrument_name', 'instrument_id_no']);
+        /* memoized per request: the same instrument id repeats across audit rows and grid fields */
+        $instrument = \App\Support\RequestCache::remember(
+            'audit.instrument_master.' . $value,
+            fn() => InstrumentMaster::where('id', $value)->first(['instrument_name', 'instrument_id_no'])
+        );
 
         if (!$instrument) {
             return $value;

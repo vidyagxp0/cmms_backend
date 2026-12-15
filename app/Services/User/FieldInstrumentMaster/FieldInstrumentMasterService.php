@@ -687,7 +687,7 @@ class FieldInstrumentMasterService
                 'stage',
                 'department',
                 'initiator',
-            ])->findOrFail($id);
+            ])->lockForUpdate()->findOrFail($id);
 
             /* verify process record belongs to Field Instrument Master */
             if (

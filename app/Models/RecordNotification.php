@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RecordNotification extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     public const STATUS_PENDING = 'pending';
     public const STATUS_COMPLETED = 'completed';
 

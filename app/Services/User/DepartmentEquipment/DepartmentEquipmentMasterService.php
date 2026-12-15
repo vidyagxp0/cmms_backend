@@ -638,7 +638,7 @@ class DepartmentEquipmentMasterService
                 'stage',
                 'department',
                 'initiator',
-            ])->findOrFail($id);
+            ])->lockForUpdate()->findOrFail($id);
 
             /* verify process record belongs to Master Equipment */
             if (

@@ -247,7 +247,7 @@ class UnplannedPreventiveMaintenanceReport
             $value = $fields[$key]['value'] ?? null;
 
             if ($isDepartment && is_numeric($value)) {
-                $value = Department::whereKey((int) $value)->value('name') ?? $value;
+                $value = \App\Support\RequestCache::remember('report.department_name.' . (int) $value, fn() => Department::whereKey((int) $value)->value('name')) ?? $value;
             }
 
             $result[] = self::makeField((string) $key, $label, $value);

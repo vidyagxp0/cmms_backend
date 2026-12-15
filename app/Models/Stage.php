@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Stage extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $fillable = [
         'process_id',
         'name',

@@ -606,7 +606,7 @@ class SpareInstrumentMasterService
                 'stage',
                 'department',
                 'initiator',
-            ])->findOrFail($id);
+            ])->lockForUpdate()->findOrFail($id);
 
             /* verify process record belongs to Spare Instrument Master */
             if (
@@ -705,6 +705,7 @@ class SpareInstrumentMasterService
                 'activity' => $activity->name,
                 'stage' => $currentStage?->name,
             ];
+
 
             $newValue = [
                 'activity' => $activity->name,

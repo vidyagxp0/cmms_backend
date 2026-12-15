@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EquipmentMaster extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $fillable = [
         'name',
         'equipment_id',

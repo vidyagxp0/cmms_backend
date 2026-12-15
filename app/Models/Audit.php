@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Audit extends Model
 {
+    use \App\Models\Concerns\FastDateSerialization;
+
     protected $fillable = [
         'user_id',
         'module',

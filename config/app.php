@@ -30,6 +30,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Deployed Release
+    |--------------------------------------------------------------------------
+    |
+    | Identifier of the deployed backend release (e.g. 20261214103000-1f1f15f),
+    | written to the RELEASE file by deploy/deploy.sh before the caches are
+    | rebuilt, so it is baked into the config cache and constant for the whole
+    | release. Sent as the X-App-Release response header. APP_RELEASE overrides
+    | it. Only [A-Za-z0-9._-] is accepted (it is placed in a header).
+    |
+    */
+
+    'release' => (function () {
+        $release = env('APP_RELEASE');
+        if (! $release && is_file($file = dirname(__DIR__).DIRECTORY_SEPARATOR.'RELEASE')) {
+            $release = trim((string) file_get_contents($file));
+        }
+
+        return is_string($release) && preg_match('/^[A-Za-z0-9._-]{1,64}$/', $release) ? $release : null;
+    })(),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Debug Mode
     |--------------------------------------------------------------------------
     |
