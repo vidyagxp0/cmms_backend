@@ -4,6 +4,7 @@ namespace App\Services\UserReport;
 
 use App\Helpers\ResponseHelper;
 use App\Helpers\PdfHelper;
+use App\Models\EquipmentMaster;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -51,7 +52,7 @@ class AddendumPreventiveManagementReport
             foreach ($departmentKeys as $key) {
                 if (isset($fields[$key]) && is_numeric($fields[$key]['value'])) {
                     $departmentId = $fields[$key]['value'];
-                    $fields[$key]['value'] = \App\Support\RequestCache::remember('report.department_model.' . $departmentId, fn() => \App\Models\Department::find($departmentId))?->name ?? $departmentId;
+                    $fields[$key]['value'] = \App\Models\Department::find($departmentId)?->name ?? $departmentId;
                 }
             }
 
@@ -88,6 +89,12 @@ class AddendumPreventiveManagementReport
             ];
 
             $maintenanceFields = self::prepareFields(self::selectFields($fields, $maintenanceKeys));
+
+            /* Equipment frequency (fallback only) */
+            $equipmentFrequency = self::fieldValue($fields, 'preventive_frequency') ?? self::fieldValue($fields, 'preventiveFrequency');
+            $equipmentFrequency = is_string($equipmentFrequency) && trim($equipmentFrequency) !== ''
+                ? ucfirst($equipmentFrequency)
+                : null;
 
             $sections = [
                 [
@@ -153,7 +160,7 @@ class AddendumPreventiveManagementReport
             ]);
 
             /* Prepare checklist records */
-            foreach (self::prepareChecklists($record->checklistRecords) as $checklist) {
+            foreach (self::prepareChecklists($record, $equipmentFrequency) as $checklist) {
                 $sections[] = $checklist;
             }
 
@@ -275,11 +282,11 @@ class AddendumPreventiveManagementReport
     }
 
     /* Prepare checklist sections */
-    private static function prepareChecklists($checklistRecords): array
+    private static function prepareChecklists(ProcessRecord $record, ?string $equipmentFrequency): array
     {
         $sections = [];
 
-        foreach ($checklistRecords ?? [] as $checklistRecord) {
+        foreach ($record->checklistRecords ?? [] as $checklistRecord) {
             $checklist = self::decodeArray($checklistRecord->checklist_data);
 
             /* Debug checklist structure */
@@ -298,6 +305,14 @@ class AddendumPreventiveManagementReport
 
             $columns = [];
             $rows = [];
+
+            /* Per-question frequency from config */
+            $frequencyMap = self::questionFrequencyMap(
+                $checklistRecord,
+                $record,
+                (string) ($checklist['checklist_name'] ?? ''),
+                $checklist['questions']
+            );
 
             /* Prepare dynamic checklist columns */
             foreach ($checklist['questions'] as $question) {
@@ -319,9 +334,19 @@ class AddendumPreventiveManagementReport
             }
 
             /* Prepare checklist question rows */
+            $hasFrequency = false;
+
             foreach ($checklist['questions'] as $question) {
+                /* Own frequency, else equipment */
+                $frequency = self::resolveQuestionFrequency($question, $frequencyMap) ?? $equipmentFrequency;
+
+                if ($frequency !== null) {
+                    $hasFrequency = true;
+                }
+
                 $row = [
                     'question' => $question['question'] ?? '-',
+                    'frequency' => $frequency ?? '-',
                 ];
 
                 foreach ($columns as $key => $column) {
@@ -344,8 +369,9 @@ class AddendumPreventiveManagementReport
             /* Prepare checklist column widths */
             $includeSerialNumber = (bool) ($checklist['include_serial_number'] ?? true);
             $srWidth = $includeSerialNumber ? 4 : 0;
-            $questionWidth = empty($columns) ? 100 - $srWidth : 36;
-            $remainingWidth = 100 - $srWidth - $questionWidth;
+            $frequencyWidth = $hasFrequency ? 9 : 0;
+            $questionWidth = empty($columns) ? 100 - $srWidth - $frequencyWidth : 36;
+            $remainingWidth = 100 - $srWidth - $frequencyWidth - $questionWidth;
             $columnWidth = count($columns) ? round($remainingWidth / count($columns), 2) : 0;
 
             foreach ($columns as &$column) {
@@ -353,13 +379,23 @@ class AddendumPreventiveManagementReport
             }
             unset($column);
 
-            $checklistColumns = array_merge([
+            $checklistColumns = [
                 [
                     'key' => 'question',
                     'label' => 'Check Point',
                     'width' => $questionWidth,
                 ],
-            ], array_values($columns));
+            ];
+
+            if ($hasFrequency) {
+                $checklistColumns[] = [
+                    'key' => 'frequency',
+                    'label' => 'Frequency',
+                    'width' => $frequencyWidth,
+                ];
+            }
+
+            $checklistColumns = array_merge($checklistColumns, array_values($columns));
 
             $sections[] = [
                 'type' => 'checklist',
@@ -374,6 +410,16 @@ class AddendumPreventiveManagementReport
         return $sections;
     }
 
+    /* Question frequencies from checklist config */
+    private static function questionFrequencyMap($checklistRecord, ProcessRecord $record, string $checklistName, array $recordQuestions): array
+    {
+        $empty = ['id' => [], 'text' => []];
+
+        try {
+            $candidates = collect();
+
+            /* Direct equipment link */
+            foreach ([$checklistRecord, $record] as $model) {
     /* Format checklist values and execution details */
     private static function formatChecklistValue($value): string
     {

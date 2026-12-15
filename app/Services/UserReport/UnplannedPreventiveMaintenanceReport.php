@@ -6,6 +6,7 @@ use App\Helpers\ResponseHelper;
 use App\Helpers\PdfHelper;
 use App\Models\ChecklistRecord;
 use App\Models\Department;
+use App\Models\EquipmentMaster;
 use App\Models\ProcessRecord;
 use App\Models\RecordActivityHistory;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -14,11 +15,7 @@ use Throwable;
 
 class UnplannedPreventiveMaintenanceReport
 {
-    /*
-     * Review lines printed without headings, one table row each.
-     * Slot = [label, candidate process_data keys, fallback regex on the key, is a department id].
-     * The first key found is used, so small key differences do not hide a field.
-     */
+
     private const REVIEW_LINES = [
         [
             ['User Department', ['user_dept_selected_department'], '/^user.*dep.*select|select.*user.*dep/i', true],
@@ -70,13 +67,15 @@ class UnplannedPreventiveMaintenanceReport
             }
             $equipmentKeys = array_merge($equipmentKeys, ['preventive_frequency', 'preventiveFrequency', 'remark', 'attachment']);
 
+            /* equipment level frequency: only a fallback when a checklist question has no frequency of its own */
             $frequency = $fields['preventive_frequency']['value'] ?? $fields['preventiveFrequency']['value'] ?? null;
+            $frequency = is_string($frequency) ? $frequency : null;
 
-            /* order: general information, checklist(s), equipment details, comments, reviews, cancellation */
+            /* order: general information, equipment details, checklist(s), comments, reviews, cancellation */
             $sections = array_merge(
                 [['type' => 'fields', 'title' => 'General Information', 'fields' => $generalFields]],
                 [['type' => 'fields', 'title' => 'Equipment Details', 'fields' => self::prepareFields(self::selectFields($fields, $equipmentKeys))]],
-                self::prepareChecklists($record->id, $frequency),
+                self::prepareChecklists($record, $frequency),
                 [['type' => 'fields', 'title' => 'Comments', 'fields' => self::prepareFields(self::selectFields($fields, ['comment', 'comments']))]],
             );
 
@@ -168,19 +167,28 @@ class UnplannedPreventiveMaintenanceReport
     }
 
     /* Checklist sections: one per checklist record, built from checklist_data.questions[].values[] */
-    private static function prepareChecklists($processRecordId, ?string $frequency): array
+    private static function prepareChecklists(ProcessRecord $record, ?string $frequency): array
     {
         $sections = [];
 
-        foreach (ChecklistRecord::where('process_record_id', $processRecordId)->get() as $checklist) {
+        foreach (ChecklistRecord::where('process_record_id', $record->id)->get() as $checklist) {
             $data = self::decodeArray($checklist->getAttribute('checklist_data'));
             $rows = [];
+
+            /* per question frequency, taken from equipment_masters.checklist_config (same source as the screen) */
+            $frequencyMap = self::questionFrequencyMap(
+                $checklist,
+                $record,
+                (string) ($data['checklist_name'] ?? ''),
+                is_array($data['questions'] ?? null) ? $data['questions'] : []
+            );
 
             foreach ($data['questions'] ?? [] as $question) {
                 $cells = ['Check point' => self::cellText($question['question'] ?? null)];
 
-                /* the frequency of the equipment is printed per row, same as the screen */
-                if ($frequency) $cells['Frequency'] = $frequency;
+                /* the question's own frequency first, the equipment frequency only as a fallback */
+                $questionFrequency = self::resolveQuestionFrequency($question, $frequencyMap) ?? $frequency;
+                if ($questionFrequency) $cells['Frequency'] = $questionFrequency;
 
                 foreach ($question['values'] ?? [] as $value) {
                     $cells[$value['column_name'] ?? 'Column ' . ($value['column_id'] ?? '')] = self::cellText($value['value'] ?? null);
@@ -210,6 +218,156 @@ class UnplannedPreventiveMaintenanceReport
         }
 
         return $sections;
+    }
+
+    /*
+     * Frequencies of the questions of one checklist, read from equipment_masters.checklist_config.
+     * Config question shape: {"id": 1, "values": {"1": "<question text>"}, "frequency_enabled": true, "frequency": "Monthly"}
+     * Returns ['id' => [question id => frequency], 'text' => [normalized question text => frequency]].
+     */
+    private static function questionFrequencyMap(ChecklistRecord $checklist, ProcessRecord $record, string $checklistName, array $recordQuestions): array
+    {
+        $empty = ['id' => [], 'text' => []];
+
+        try {
+            $candidates = collect();
+
+            /* direct link when the tables have one */
+            foreach ([$checklist, $record] as $model) {
+                foreach (['equipment_master_id', 'equipment_id'] as $attribute) {
+                    $equipmentId = $model->getAttribute($attribute);
+
+                    if ($equipmentId && ($equipment = EquipmentMaster::find($equipmentId))) {
+                        $candidates->push($equipment);
+                        break 2;
+                    }
+                }
+            }
+
+            /* otherwise every equipment whose config holds this checklist name */
+            if ($candidates->isEmpty() && $checklistName !== '') {
+                $like = '%' . str_replace(['%', '_'], ['\%', '\_'], $checklistName) . '%';
+                $candidates = EquipmentMaster::where('checklist_config', 'like', $like)->get();
+            }
+
+            /* normalized question texts of this record, used to pick the right equipment when several share the checklist name */
+            $recordTexts = [];
+            foreach ($recordQuestions as $question) {
+                if (is_array($question) && isset($question['question']) && is_string($question['question'])) {
+                    $recordTexts[] = self::normalizeText($question['question']);
+                }
+            }
+
+            $firstMap = null;
+
+            foreach ($candidates as $equipment) {
+                $config = self::findChecklistConfig(self::decodeArray($equipment->getAttribute('checklist_config')), $checklistName);
+                if (!$config) continue;
+
+                $map = self::buildFrequencyMap($config);
+                if (!$map['id'] && !$map['text']) continue;
+
+                $firstMap ??= $map;
+
+                if ($recordTexts && array_intersect($recordTexts, array_keys($map['text']))) {
+                    return $map;
+                }
+            }
+
+            return $firstMap ?? $empty;
+        } catch (Throwable $e) {
+            report($e);
+
+            return $empty;
+        }
+    }
+
+    /* frequency per question of one checklist config block */
+    private static function buildFrequencyMap(array $config): array
+    {
+        $map = ['id' => [], 'text' => []];
+
+        foreach ($config['questions'] ?? [] as $question) {
+            if (!is_array($question)) continue;
+
+            /* a question with frequency switched off has no frequency */
+            if (array_key_exists('frequency_enabled', $question) && !$question['frequency_enabled']) continue;
+
+            $frequency = self::formatFrequency($question['frequency'] ?? null);
+            if ($frequency === null) continue;
+
+            $id = $question['id'] ?? $question['question_id'] ?? null;
+            if ($id !== null) $map['id'][(string) $id] = $frequency;
+
+            $text = self::configQuestionText($question);
+            if ($text !== null) $map['text'][self::normalizeText($text)] = $frequency;
+        }
+
+        return $map;
+    }
+
+    /* question text of a config question: "question" or the first entry of "values" */
+    private static function configQuestionText(array $question): ?string
+    {
+        if (isset($question['question']) && is_string($question['question'])) return $question['question'];
+
+        $values = $question['values'] ?? null;
+
+        if (is_array($values)) {
+            $first = reset($values);
+
+            return is_string($first) && trim($first) !== '' ? $first : null;
+        }
+
+        return is_string($values) && trim($values) !== '' ? $values : null;
+    }
+
+    /* finds the config block with the given checklist_name, wherever it is nested */
+    private static function findChecklistConfig(array $config, string $checklistName): array
+    {
+        if (($config['checklist_name'] ?? null) === $checklistName && isset($config['questions'])) {
+            return $config;
+        }
+
+        foreach ($config as $item) {
+            if (!is_array($item)) continue;
+
+            $found = self::findChecklistConfig($item, $checklistName);
+            if ($found) return $found;
+        }
+
+        return [];
+    }
+
+    /* frequency of one record question: by question text first, then by question id */
+    private static function resolveQuestionFrequency(array $question, array $map): ?string
+    {
+        if (isset($question['question']) && is_string($question['question'])) {
+            $byText = $map['text'][self::normalizeText($question['question'])] ?? null;
+            if ($byText !== null) return $byText;
+        }
+
+        $id = $question['question_id'] ?? $question['id'] ?? null;
+
+        if ($id !== null && isset($map['id'][(string) $id])) {
+            return $map['id'][(string) $id];
+        }
+
+        return null;
+    }
+
+    private static function formatFrequency($value): ?string
+    {
+        if (is_array($value)) $value = $value['name'] ?? $value['label'] ?? $value['value'] ?? null;
+
+        if (!is_scalar($value) || trim((string) $value) === '') return null;
+
+        return ucwords(trim(str_replace(['_', '-'], ' ', (string) $value)));
+    }
+
+    private static function normalizeText(string $text): string
+    {
+        return strtolower(trim(preg_replace('/\s+/', ' ', $text)));
     }
 
     /* checklist cell text: signature block -> Signed / name / date, everything else as plain text */
@@ -247,7 +405,7 @@ class UnplannedPreventiveMaintenanceReport
             $value = $fields[$key]['value'] ?? null;
 
             if ($isDepartment && is_numeric($value)) {
-                $value = \App\Support\RequestCache::remember('report.department_name.' . (int) $value, fn() => Department::whereKey((int) $value)->value('name')) ?? $value;
+                $value = Department::whereKey((int) $value)->value('name') ?? $value;
             }
 
             $result[] = self::makeField((string) $key, $label, $value);
