@@ -134,7 +134,6 @@ class ActivitySeeder extends Seeder
         }
     }
 
-    /* Create Activities in order: Submit, Cancel, Forward, More Info (always back to Opened), Forward, More Info ... */
     private function createActivities(string $processName, array $steps): void
     {
         $process = Process::where('name', $processName)->first();
@@ -143,24 +142,60 @@ class ActivitySeeder extends Seeder
             return;
         }
 
-        /* Ordered by id so the 1st / 2nd occurrence of a repeated stage name is stable */
-        $stages = Stage::where('process_id', $process->id)->orderBy('id')->get();
+        /* Ordered stages to support repeated stage names */
+        $stages = Stage::where('process_id', $process->id)
+            ->orderBy('id')
+            ->get();
 
-        /* 'Stage Name' = 1st occurrence, 'Stage Name#2' = 2nd occurrence, ... */
+        /* Resolve stage name and occurrence */
         $findStage = function (string $stageRef) use ($stages) {
-            [$stageName, $occurrence] = array_pad(explode('#', $stageRef, 2), 2, 1);
+            [$stageName, $occurrence] = array_pad(
+                explode('#', $stageRef, 2),
+                2,
+                1
+            );
 
             $matches = $stages
-                ->filter(fn($stage) => strcasecmp(trim($stage->name), trim($stageName)) === 0)
+                ->filter(fn($stage) =>
+                    strcasecmp(
+                        trim($stage->name),
+                        trim($stageName)
+                    ) === 0
+                )
                 ->values();
 
             return $matches[((int) $occurrence) - 1] ?? null;
         };
 
-        /* Opened stage of this process - target of every More Info Required */
+        /* Default backward destination */
         $openedStage = $findStage('Opened');
 
+        /* Processes with special backward activity rules */
+        $checklistBackwardProcesses = [
+            'Preventive Maintenance',
+            'Addendum Preventive Maintenance',
+            'Unplanned Preventive Maintenance',
+        ];
+
+        /* Stages that must redirect to Checklist Completion */
+        $checklistBackwardStages = [
+            'Engineering HOD/Designee Review',
+            'User Department Review#2',
+            'Approved By QA',
+        ];
+
+        $isChecklistBackwardProcess = in_array(
+            $processName,
+            $checklistBackwardProcesses,
+            true
+        );
+
+        $checklistStage = $isChecklistBackwardProcess
+            ? $findStage('Checklist Completion')
+            : null;
+
         foreach ($steps as $index => [$activityName, $from, $to]) {
+
             $fromStage = $findStage($from);
             $toStage = $findStage($to);
 
@@ -168,37 +203,61 @@ class ActivitySeeder extends Seeder
                 continue;
             }
 
-            /* Forward activity */
-            $this->makeActivity($activityName, $fromStage->id, $toStage->id);
+            /* Create forward activity */
+            $this->makeActivity(
+                $activityName,
+                $fromStage->id,
+                $toStage->id
+            );
 
+            /* Submit followed by Cancel */
             if ($index === 0) {
-                /* Submit is followed by Cancel */
                 $cancelledStage = $findStage('Closed - Cancelled');
 
                 if ($cancelledStage) {
-                    $this->makeActivity('Cancel', $fromStage->id, $cancelledStage->id);
+                    $this->makeActivity(
+                        'Cancel',
+                        $fromStage->id,
+                        $cancelledStage->id
+                    );
                 }
 
                 continue;
             }
 
-            /* Every other stage: More Info Required always goes back to Opened */
-            if ($openedStage) {
-                $this->makeMoreInfoActivity($fromStage->id, $openedStage->id);
+            /* Default More Info Required destination */
+            $backwardStage = $openedStage;
+
+            /* Special backward activity rule */
+            if (
+                $isChecklistBackwardProcess &&
+                in_array($from, $checklistBackwardStages, true)
+            ) {
+                $backwardStage = $checklistStage;
+            }
+
+            /* Create or update backward activity */
+            if ($backwardStage) {
+                $this->makeMoreInfoActivity(
+                    $fromStage->id,
+                    $backwardStage->id
+                );
             }
         }
     }
 
-    /* One More Info Required per stage, always pointing to Opened (updates old "previous stage" rows in place) */
-    private function makeMoreInfoActivity(int $fromStageId, int $openedStageId): void
-    {
+    /* Create or update More Info Required activity */
+    private function makeMoreInfoActivity(
+        int $fromStageId,
+        int $targetStageId
+    ): void {
         Activity::updateOrCreate(
             [
                 'name' => 'More Info Required',
                 'from_stage' => $fromStageId,
             ],
             [
-                'to_stage' => $openedStageId,
+                'to_stage' => $targetStageId,
                 'is_active' => true,
                 'assigned_role' => null,
             ]
