@@ -34,13 +34,19 @@ class FieldInstrumentMaster extends Model
         'is_imported',
         'department_id',
         'asset_code',
-        'capacity'
+        'capacity',
+        'disabled_status',
+        'instrument_attachment',
+        'status_attachment',
+        'status_remark',
     ];
 
     protected $casts = [
         'checklist_config' => 'array',
         'hod_review_attachment' => 'array',
         'qa_review_attachment' => 'array',
+        'instrument_attachment' => 'array',
+        'status_attachment' => 'array',
     ];
 
     public function process()

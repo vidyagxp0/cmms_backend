@@ -30,11 +30,17 @@ class EquipmentMaster extends Model
         'hod_review_comments',
         'qa_review_comments',
         'cancellation_remark',
-        'cancellation_attachment'
+        'cancellation_attachment',
+        'disabled_status',
+        'instrument_attachment',
+        'status_attachment',
+        'status_remark',
     ];
 
     protected $casts = [
         'checklist_config' => 'array',
+        'instrument_attachment' => 'array',
+        'status_attachment' => 'array',
     ];
 
     public function process()
