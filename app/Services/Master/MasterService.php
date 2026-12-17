@@ -111,9 +111,15 @@ class MasterService
         ], 'Attachments uploaded successfully.');
     }
 
-    /* update master status with remark and attachments */
     public static function updateMasterStatus(Request $request)
     {
+        /* normalize status from multipart form data */
+        if (in_array($request->input('status'), ['true', 'false'], true)) {
+            $request->merge([
+                'status' => $request->input('status') === 'true'
+            ]);
+        }
+
         $files = self::collectUploadedFiles($request);
 
         $validator = Validator::make(
