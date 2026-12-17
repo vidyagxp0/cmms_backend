@@ -8,7 +8,20 @@ use Illuminate\Http\Request;
 
 class MasterController extends Controller
 {
-    /* change status function */
+    /* upload master attachments */
+    public function uploadAttachments(Request $request)
+    {
+        try {
+            return MasterService::uploadAttachments($request);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to upload attachment.',
+            ], 500);
+        }
+    }
+
+    /* update master status */
     public function updateMasterStatus(Request $request)
     {
         try {
@@ -16,7 +29,7 @@ class MasterController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to Change Status.',
+                'message' => 'Failed to update status.',
             ], 500);
         }
     }

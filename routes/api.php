@@ -302,5 +302,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
         /* master staus api */        
         Route::post('master-status', [MasterController::class, 'updateMasterStatus'])->name('master-status');
+        Route::post('/upload-master-attachments', [MasterController::class, 'uploadAttachments'])->name('upload-master-attachments');
     });
 });
