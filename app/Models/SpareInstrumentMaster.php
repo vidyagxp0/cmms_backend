@@ -32,12 +32,17 @@ class SpareInstrumentMaster extends Model
         'category',
         'department_id',
         'asset_code',
-        'capacity'
+        'disabled_status',
+        'instrument_attachment',
+        'status_attachment',
+        'status_remark',
     ];
 
     protected $casts = [
         'hod_review_attachment' => 'array',
         'qa_review_attachment' => 'array',
+        'instrument_attachment' => 'array',
+        'status_attachment' => 'array',
     ];
 
     public function process()

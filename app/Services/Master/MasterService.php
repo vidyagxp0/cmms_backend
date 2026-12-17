@@ -154,7 +154,7 @@ class MasterService
             }
 
             /* validate status change */
-            if ((bool) $record->status === $request->boolean('status')) {
+            if ((bool) $record->disabled_status === $request->boolean('status')) {
                 DB::rollBack();
                 return ResponseHelper::error(
                     'Master already has the requested status.',
@@ -186,7 +186,7 @@ class MasterService
             DB::table($request->type)
                 ->where('id', $request->id)
                 ->update([
-                    'status' => $request->boolean('status'),
+                    'disabled_status' => $request->boolean('status'),
                     'status_remark' => $request->status_remark,
                     'status_attachment' => json_encode(
                         $allAttachments,
@@ -202,14 +202,8 @@ class MasterService
 
             self::deleteUploadedFiles($newAttachments);
 
-            Log::error('Master status update failed', [
-                'type' => $request->type,
-                'id' => $request->id,
-                'error' => $e->getMessage()
-            ]);
-
             return ResponseHelper::error(
-                'Failed to update status.',
+                $e->getMessage(),
                 500
             );
         }
