@@ -268,20 +268,6 @@
     {{ $header['report_title'] ?? 'CALIBRATION PLANNER' }}
 </div>
 
-{{-- Document information --}}
-<table class="document-meta">
-    <tr>
-        <td>
-            <strong>Document Number:</strong>
-            {{ $record['document_number'] ?? '-' }}
-        </td>
-        <td>
-            <strong>Document Type:</strong>
-            {{ $record['document_type'] ?? '-' }}
-        </td>
-    </tr>
-</table>
-
 {{-- General information --}}
 <div class="section-title">General Information</div>
 <table class="details-table">

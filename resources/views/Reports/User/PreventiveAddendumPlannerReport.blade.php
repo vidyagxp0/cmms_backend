@@ -235,19 +235,7 @@
         <div class="report-banner">
             {{ $header['report_title'] ?? 'Preventive Addendum Planner' }}
         </div>
-        {{-- Document information --}}
-        <table class="meta-table">
-            <tr>
-                <td>
-                    <strong>Document Number:</strong>
-                    {{ $header['document_number'] ?? '-' }}
-                </td>
-                <td>
-                    <strong>Document Type:</strong>
-                    {{ $header['document_type'] ?? '-' }}
-                </td>
-            </tr>
-        </table>
+        
         {{-- Report sections --}}
         @foreach($sections ?? [] as $section)
             {{-- Display applicable section headings --}}

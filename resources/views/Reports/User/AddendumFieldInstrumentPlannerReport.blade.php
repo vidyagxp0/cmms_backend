@@ -225,13 +225,6 @@
         <div class="report-banner">
             {{ $header['report_title'] ?? 'Field Instrument Calibration Addendum' }}
         </div>
-        {{-- Document information --}}
-        <table class="meta-table">
-            <tr>
-                <td><strong>Document Number:</strong> {{ $header['document_number'] ?? '-' }}</td>
-                <td><strong>Document Type:</strong> {{ $header['document_type'] ?? '-' }}</td>
-            </tr>
-        </table>
         {{-- Report content --}}
         <div class="report-content">
             @foreach($tabs ?? [] as $tab)

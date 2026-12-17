@@ -280,22 +280,7 @@
         <div class="report-banner">
             {{ $header['report_title'] ?? 'Preventive Maintenance Report' }}
         </div>
-        {{-- Document information --}}
-        @if(!empty($header['document_number']) || !empty($header['document_type']))
-            <table class="meta-table">
-                <tbody>
-                    <tr>
-                        <td>
-                            <strong>Document Number:</strong>
-                            {{ $header['document_number'] ?? '-' }}
-                        </td>
-                        <td>
-                            <strong>Document Type:</strong>
-                            {{ $header['document_type'] ?? '-' }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+        
         @endif
         {{-- Report sections --}}
         @foreach($sections ?? [] as $section)

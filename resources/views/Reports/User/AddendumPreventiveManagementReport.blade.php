@@ -289,15 +289,6 @@
         <div class="report-banner">
             {{ $header['report_title'] ?? 'Addendum Preventive Maintenance Report' }}
         </div>
-        {{-- Document information --}}
-        @if(($header['document_number'] ?? '-') !== '-' || ($header['document_type'] ?? '-') !== '-')
-            <table class="meta-table">
-                <tr>
-                    <td><strong>Document Number:</strong> {{ $header['document_number'] ?? '-' }}</td>
-                    <td><strong>Document Type:</strong> {{ $header['document_type'] ?? '-' }}</td>
-                </tr>
-            </table>
-        @endif
         {{-- Report content --}}
         @foreach($tabs ?? [] as $tab)
             @foreach($tab['sections'] ?? [] as $section)

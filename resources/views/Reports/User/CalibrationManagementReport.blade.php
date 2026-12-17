@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>{{ $header['report_title'] }}</title>
+    <title>{{ 'Calibration Report' }}</title>
     <style>
         {!! file_get_contents(resource_path('views/Reports/CSS/Report.css')) !!}
         /* Page configuration */
@@ -280,15 +280,8 @@
     <div class="page-wrap">
         {{-- Report title --}}
         <div class="report-banner">
-            {{ $header['report_title'] }}
+            {{ 'Calibration Report' }}
         </div>
-        {{-- Document information --}}
-        <table class="meta-table">
-            <tr>
-                <td><strong>Document Number:</strong> {{ $header['document_number'] ?? '-' }}</td>
-                <td><strong>Document Type:</strong> {{ $header['document_type'] ?? '-' }}</td>
-            </tr>
-        </table>
         {{-- Report content --}}
         <div class="report-content">
             @foreach($tabs ?? [] as $tab)

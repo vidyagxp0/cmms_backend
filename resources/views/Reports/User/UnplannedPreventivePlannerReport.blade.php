@@ -348,12 +348,6 @@
         {{-- Report title --}}
         
         <div class="report-banner">{{ $header['report_title'] ?? 'Preventive Maintenance Planner' }}</div>
-        <table class="meta-table">
-            <tr>
-                <td><strong>Document Number:</strong> {{ $header['document_number'] ?? '-' }}</td>
-                <td><strong>Document Type:</strong> {{ $header['document_type'] ?? '-' }}</td>
-            </tr>
-        </table>
 
         @foreach($tabs ?? [] as $tab)
             @php $tabTitle = $tab['tab_title'] ?? '-'; @endphp

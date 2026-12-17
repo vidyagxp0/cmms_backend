@@ -385,13 +385,6 @@
 
         <div class="report-banner">{{ $header['report_title'] }}</div>
 
-        <table class="meta-table">
-            <tr>
-                <td><strong>Document Number:</strong> {{ $header['document_number'] ?? '-' }}</td>
-                <td><strong>Document Type:</strong> {{ $header['document_type'] ?? '-' }}</td>
-            </tr>
-        </table>
-
         {{-- report content --}}
         <div class="report-content">
 
