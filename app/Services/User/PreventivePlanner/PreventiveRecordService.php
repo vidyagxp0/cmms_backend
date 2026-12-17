@@ -173,7 +173,7 @@ class PreventiveRecordService
         }
     }
 
-    /* Get preventive planner record details */
+    /* Get preventive planner record */
     public static function getPreventivePlannerRecord($id)
     {
         try {
@@ -191,6 +191,7 @@ class PreventiveRecordService
                 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'
             ];
 
+            /* Frequency tolerance days */
             $frequencyDays = [
                 'monthly' => 7,
                 'quarterly' => 7,
@@ -204,7 +205,7 @@ class PreventiveRecordService
 
             $today = Carbon::today('Asia/Kolkata');
 
-            /* Get existing child records */
+            /* Fetch existing child records */
             $childRecords = ProcessRecord::where('parent_id', $id)
                 ->where('is_child', 1)
                 ->get(['row_id', 'planned_month'])
@@ -222,15 +223,17 @@ class PreventiveRecordService
                     $eligibleMonths = [];
                     $scheduledMonths = [];
 
+                    /* Get created months */
                     $createdMonths = $childRecords
                         ->get($rowId, collect())
                         ->pluck('planned_month')
                         ->filter()
+                        ->map(fn($month) => strtolower(trim($month)))
                         ->unique()
                         ->values()
                         ->toArray();
 
-                    /* Prepare planned schedule */
+                    /* Prepare planned schedules */
                     foreach ($months as $month) {
                         $plannedDate = $row[$month . '_planned']['value'] ?? null;
                         $frequency = $row[$month . '_frequency']['value'] ?? '';
@@ -259,59 +262,40 @@ class PreventiveRecordService
                         ];
                     }
 
-                    /* Sort by actual planned date */
+                    /* Sort by planned date */
                     $scheduledMonths = collect($scheduledMonths)
                         ->sortBy(fn($item) => $item['date']->timestamp)
                         ->values();
 
-                    /* Find last created scheduled month */
-                    $lastCreatedIndex = null;
-
-                    foreach ($scheduledMonths as $index => $schedule) {
-                        if (in_array($schedule['month'], $createdMonths, true)) {
-                            $lastCreatedIndex = $index;
-                        }
-                    }
-
                     /* Validate sequential child creation */
-                    foreach ($scheduledMonths as $index => $schedule) {
+                    foreach ($scheduledMonths as $schedule) {
                         $month = $schedule['month'];
                         $date = $schedule['date'];
                         $allowedDays = $schedule['allowed_days'];
 
-                        /* Skip previously created schedules */
+                        /* Skip already created months */
                         if (in_array($month, $createdMonths, true)) {
                             continue;
                         }
 
-                        /* Only allow next schedule after first child */
-                        if (
-                            $lastCreatedIndex !== null &&
-                            $index !== $lastCreatedIndex + 1
-                        ) {
-                            continue;
-                        }
-
-                        /* Validate frequency window */
-                        if ($allowedDays !== null) {
-                            $startDate = $date->copy()->subDays($allowedDays);
-                            $endDate = $date->copy()->addDays($allowedDays);
-
-                            if (
-                                $today->isSameMonth($date) &&
-                                $today->betweenIncluded($startDate, $endDate)
-                            ) {
-                                $eligibleMonths[] = $month;
-                                break;
-                            }
-                        }
-
-                        /* Do not skip next schedule after first child */
-                        if ($lastCreatedIndex !== null) {
+                        /* Validate schedule frequency */
+                        if ($allowedDays === null) {
                             break;
                         }
+
+                        /* Calculate earliest creation date */
+                        $startDate = $date->copy()->subDays($allowedDays);
+
+                        /* Allow overdue child creation */
+                        if ($today->greaterThanOrEqualTo($startDate)) {
+                            $eligibleMonths[] = $month;
+                        }
+
+                        /* Prevent skipping pending schedules */
+                        break;
                     }
 
+                    /* Set child creation flags */
                     $row['allow_child_creation'] = !empty($eligibleMonths);
                     $row['eligible_months'] = $eligibleMonths;
                 }
@@ -325,11 +309,13 @@ class PreventiveRecordService
                 $processRecord,
                 'Process record fetched successfully.'
             );
+
         } catch (ModelNotFoundException $e) {
             return ResponseHelper::error(
                 'Process record not found.',
                 404
             );
+
         } catch (\Exception $e) {
             report($e);
 
