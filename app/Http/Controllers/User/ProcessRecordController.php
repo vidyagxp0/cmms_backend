@@ -156,4 +156,19 @@ class ProcessRecordController extends Controller
         }
     }
 
+    /* delete attachment */
+    public function deleteAttachment(Request $request) 
+    {
+        try {
+            return ProcessRecordService::deleteAttachment(
+                $request
+            );
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to delete attachment.',
+            ], 500);
+        }
+    }
+
 }

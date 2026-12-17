@@ -143,6 +143,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
         /* global attachment apis */
         Route::post('/upload-attachment/{recordId}',[ProcessRecordController::class, 'uploadAttachments'])->name('upload-attachment');
+        Route::post('/delete-attachment', [ProcessRecordController::class, 'deleteAttachment'])->name('delete-attachment');
 
         /* upload Instrument attachment */
         Route::post('instrument-master/attachments/{id}', [EquipmentMasterController::class, 'uploadAttachments'])->name('instrument-master-attachment');

@@ -492,6 +492,110 @@ class ProcessRecordService
         return $files;
     }
 
+
+    public static function deleteAttachment(Request $request)
+    {
+        try {
+            $fieldKey = $request->input('field_key');
+            $recordNo = $request->input('record_no');
+            $fileName = $request->input('file_name');
+
+            if (!$fieldKey || !$recordNo || !$fileName) {
+                return ResponseHelper::error('field_key, record_no and file_name are required.', 422);
+            }
+
+            $processRecord = ProcessRecord::findOrFail($recordNo);
+
+            $existingAttachments = self::decodeAttachments($processRecord->attachments);
+
+            /* the attachment being removed: same field + same stored file name */
+            $attachmentsToDelete = array_values(array_filter(
+                $existingAttachments,
+                fn($a) => is_array($a)
+                    && ($a['attachment_field'] ?? null) === $fieldKey
+                    && ($a['file_name'] ?? null) === $fileName
+            ));
+
+            if (empty($attachmentsToDelete)) {
+                return ResponseHelper::error('Attachment not found.', 404);
+            }
+
+            /* keep every other attachment */
+            $remainingAttachments = array_values(array_filter(
+                $existingAttachments,
+                fn($a) => !(
+                    is_array($a)
+                    && ($a['attachment_field'] ?? null) === $fieldKey
+                    && ($a['file_name'] ?? null) === $fileName
+                )
+            ));
+
+            /* remove the file from the matching process_data field */
+            $processData = $processRecord->process_data;
+
+            if (is_string($processData)) {
+                $decodedProcessData = json_decode($processData, true);
+                $processData = is_array($decodedProcessData) ? $decodedProcessData : [];
+            }
+
+            if (!is_array($processData)) {
+                $processData = [];
+            }
+
+            foreach ($processData as &$field) {
+                if (($field['key'] ?? null) !== $fieldKey) {
+                    continue;
+                }
+
+                $fieldValue = $field['value'] ?? [];
+
+                if (is_array($fieldValue)) {
+                    $field['value'] = array_values(array_filter(
+                        $fieldValue,
+                        fn($a) => !(is_array($a) && ($a['file_name'] ?? null) === $fileName)
+                    ));
+                }
+
+                break;
+            }
+
+            unset($field);
+
+            $processRecord->update([
+                'attachments' => $remainingAttachments,
+                'process_data' => $processData,
+            ]);
+
+            /* audit: attachment deleted */
+            UserAuditHelper::log(
+                'Process Record',
+                'Deleted',
+                'Attachment deleted successfully.',
+                $processRecord->id,
+                ['attachments' => self::formatAuditAttachments($attachmentsToDelete)],
+                null,
+                ProcessRecord::class
+            );
+
+            /* delete the physical file (basename blocks path tricks like ../) */
+            $filePath = public_path(self::UPLOAD_DIRECTORY) . DIRECTORY_SEPARATOR . basename($fileName);
+
+            if (File::exists($filePath)) {
+                File::delete($filePath);
+            }
+
+            return ResponseHelper::success([
+                'record_id' => $processRecord->id,
+                'attachment_field' => $fieldKey,
+                'deleted_file_name' => $fileName,
+                'total_count' => count($remainingAttachments),
+                'attachments' => $remainingAttachments,
+            ], 'Attachment deleted successfully.');
+        } catch (\Exception $e) {
+            return ResponseHelper::error($e->getMessage(), 500);
+        }
+    }
+
     /* decode a record's stored attachments column into an array */
     private static function decodeAttachments($attachments): array
     {
