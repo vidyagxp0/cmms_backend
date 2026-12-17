@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ExcelImport\ExcelImportController;
+use App\Http\Controllers\Master\MasterController;
 use App\Http\Controllers\User\AddendumCalibrationManagementController;
 use App\Http\Controllers\User\AddendumPreventiveManagementController;
 use App\Http\Controllers\User\DashboardController;
@@ -10,7 +11,6 @@ use App\Http\Controllers\User\UnplannedCalibrationController;
 use App\Http\Controllers\User\UnplannedCalibrationManagmentController;
 use App\Http\Controllers\User\UnplannedPreventiveMaintenanceController;
 use App\Http\Controllers\User\UnplannedPreventivePlannerController;
-use App\Services\UserReport\PreventiveMaintenanceReportService;
 use Illuminate\Support\Facades\Route;
 
 /* common controller */
@@ -299,5 +299,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/unplanned-preventive-maintenance-record-stage/{id}',[UnplannedPreventiveMaintenanceController::class, 'moveStage'])->name('unplanned-preventive-maintenance-record-stage');
         Route::get('/unplanned-preventive-maintenance-report/{id}',[UnplannedPreventiveMaintenanceController::class, 'unplannedPreventiveMaintenanceReport'])->name('unplanned-preventive-maintenance-report');
         Route::get('/unplanned-preventive-maintenance-audit/{id}',[UnplannedPreventiveMaintenanceController::class, 'unplannedPreventiveMaintenanceAudit'])->name('unplanned-preventive-maintenance-audit');
+
+        /* master staus api */        
+        Route::post('master-status', [MasterController::class, 'updateMasterStatus'])->name('master-status');
     });
 });
