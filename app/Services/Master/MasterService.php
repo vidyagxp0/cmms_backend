@@ -31,6 +31,7 @@ class MasterService
             [
                 'type' => 'required|in:' . implode(',', self::TABLES),
                 'id' => 'required|integer',
+                'field_key' => 'required|string|max:255',
                 'attachments' => 'required|array|min:1',
                 'attachments.*' => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:20480'
             ]
@@ -60,12 +61,13 @@ class MasterService
                 $record->instrument_attachment
             );
 
-            /* upload new attachments */
+            /* upload attachments with field key */
             self::storeUploadedFiles(
                 $files,
                 'instrument_attachment',
                 $request->type,
-                $newAttachments
+                $newAttachments,
+                $request->input('field_key')
             );
 
             $allAttachments = array_merge(
@@ -85,20 +87,13 @@ class MasterService
                 ]);
 
             DB::commit();
-
         } catch (\Throwable $e) {
             DB::rollBack();
 
             self::deleteUploadedFiles($newAttachments);
 
-            Log::error('Master attachment upload failed', [
-                'type' => $request->type,
-                'id' => $request->id,
-                'error' => $e->getMessage()
-            ]);
-
             return ResponseHelper::error(
-                'Failed to upload attachments.',
+                $e->getMessage(),
                 500
             );
         }
@@ -106,6 +101,7 @@ class MasterService
         return ResponseHelper::success([
             'id' => $request->id,
             'type' => $request->type,
+            'field_key' => $request->field_key,
             'attachments' => $allAttachments,
             'new_attachments' => $newAttachments
         ], 'Attachments uploaded successfully.');
@@ -261,7 +257,8 @@ class MasterService
         array $files,
         string $attachmentField,
         string $type,
-        array &$newAttachments
+        array &$newAttachments,
+        ?string $fieldKey = null
     ): void {
         $directory = self::UPLOAD_DIRECTORY . '/' . $type;
 
@@ -284,6 +281,7 @@ class MasterService
 
             $newAttachments[] = [
                 'attachment_field' => $attachmentField,
+                'field_key' => $fieldKey ?? $attachmentField,
                 'name' => $originalName,
                 'file_name' => $fileName,
                 'path' => $relativePath,
