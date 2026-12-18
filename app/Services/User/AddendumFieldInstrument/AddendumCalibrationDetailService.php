@@ -119,45 +119,44 @@ class AddendumCalibrationDetailService
             )
         );
 
-        $child = $rowChildren->first();
-        $childCreated = $child !== null;
+        $firstChild = $rowChildren->first();
+        $secondChild = $rowChildren->get(1);
+        $firstCreated = $firstChild !== null;
+        $secondCreated = $secondChild !== null;
 
-        /* Calibration done date from QA verification */
-        $row = self::writeGridValue(
-            $row,
-            'calibrationDoneDate',
-            self::qaDateOf($child, $qaDates)
+        /* Calculate next calibration cycle */
+        $months = self::resolveCategoryMonths(
+            self::readGridValue($row, 'category')
         );
+        $nextDueDate = ($dueDate && $months)
+            ? $dueDate->copy()->addMonthsNoOverflow($months)
+            : null;
 
-        /* Child creation flags */
-        $row = self::writeGridValue(
+        /* Populate calibration verification dates */
+        $row = self::writeGridValue($row, 'calibrationDoneDate', self::qaDateOf($firstChild, $qaDates));
+        $row = self::writeGridValue($row, 'nextPlannedDate', $nextDueDate?->toDateString());
+        $row = self::writeGridValue($row, 'nextCalibrationDoneDate', self::qaDateOf($secondChild, $qaDates));
+
+        /* Set sequential child flags */
+        $row = self::writeGridValue($row, 'is_first_child_created', $firstCreated);
+        $row = self::writeGridValue($row, 'is_second_child_created', $secondCreated);
+        $row = self::writeGridValue($row, 'child_count', (int) $firstCreated + (int) $secondCreated);
+        $row = self::writeGridValue($row, 'can_create_first_child', !$firstCreated && self::isWithinCreateWindow($dueDate));
+
+        return self::writeGridValue(
             $row,
-            'is_first_child_created',
-            $childCreated
+            'can_create_second_child',
+            $firstCreated && !$secondCreated && self::isWithinCreateWindow($nextDueDate)
         );
-
-        $row = self::writeGridValue(
-            $row,
-            'child_count',
-            $rowChildren->count()
-        );
-
-        $row = self::writeGridValue(
-            $row,
-            'can_create_first_child',
-            self::isWithinCreateWindow($dueDate) && !$childCreated
-        );
-
-        return $row;
     }
 
-    /* Allow child creation 30 days before due date */
+    /* Allow overdue child creation */
     private static function isWithinCreateWindow(
         ?Carbon $date,
         int $days = 30
     ): bool {
         return $date !== null &&
-            $date->copy()->subDays($days)->lte(Carbon::today());
+            $date->copy()->subDays($days)->lte(Carbon::today('Asia/Kolkata'));
     }
 
     /* Fetch Addendum Calibration Management children */
@@ -335,11 +334,12 @@ class AddendumCalibrationDetailService
 
         $value = trim((string) $value);
 
-        foreach (['d/m/Y', 'Y-m-d'] as $format) {
+        foreach (['d/m/Y', 'Y-m-d', 'd-m-Y'] as $format) {
             try {
                 $date = Carbon::createFromFormat(
                     '!' . $format,
-                    $value
+                    $value,
+                    'Asia/Kolkata'
                 );
 
                 if ($date && $date->format($format) === $value) {

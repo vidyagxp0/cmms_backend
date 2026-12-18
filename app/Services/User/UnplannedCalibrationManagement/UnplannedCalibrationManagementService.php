@@ -84,6 +84,12 @@ class UnplannedCalibrationManagementService
                     $request->gridData
                 );
 
+                /* Populate historical calibration dates */
+                $gridData = CalibrationDateHelper::applyPreviousCalibrationDates(
+                    $processRecord->id,
+                    $gridData
+                );
+
                 $gridRecord = GridRecord::create([
                     'process_record_id' => $processRecord->id,
                     'grid_data' => $gridData,
@@ -381,6 +387,19 @@ class UnplannedCalibrationManagementService
                         ? $gridRecord->grid_data
                         : [];
 
+                    /* Preserve calibration date history */
+                    $gridData = CalibrationDateHelper::applyPreviousCalibrationDates(
+                        $processRecord->id,
+                        $gridData,
+                        $oldGridData
+                    );
+
+                    /* Preserve verified calibration dates */
+                    $gridData = self::preserveVerifiedCalibrationDates(
+                        $gridData,
+                        $oldGridData
+                    );
+
                     [$gridOldChanges, $gridNewChanges] =
                         self::getGridDataChanges(
                             $oldGridData,
@@ -414,6 +433,12 @@ class UnplannedCalibrationManagementService
                         ]);
                     }
                 } elseif (!empty($gridData)) {
+                    /* Populate historical calibration dates */
+                    $gridData = CalibrationDateHelper::applyPreviousCalibrationDates(
+                        $processRecord->id,
+                        $gridData
+                    );
+
                     $gridRecord = GridRecord::create([
                         'process_record_id' => $processRecord->id,
                         'grid_data' => $gridData,
@@ -467,6 +492,46 @@ class UnplannedCalibrationManagementService
                 500
             );
         }
+    }
+
+    /* Preserve existing verified dates */
+    private static function preserveVerifiedCalibrationDates(
+        array $gridData,
+        array $oldGridData
+    ): array {
+        $verifiedDates = [];
+
+        foreach ($oldGridData as $group) {
+            if (($group['name'] ?? null) !== 'masterInstrumentsDetails') {
+                continue;
+            }
+
+            foreach ($group['rows'] ?? [] as $row) {
+                $instrumentId = (string) ($row['name']['value'] ?? '');
+                $field = $row['calibrationdoneDATE'] ?? null;
+
+                if ($instrumentId !== '' && is_array($field) && !empty($field['value'])) {
+                    $verifiedDates[$instrumentId] = $field;
+                }
+            }
+        }
+
+        foreach ($gridData as $groupIndex => $group) {
+            if (($group['name'] ?? null) !== 'masterInstrumentsDetails') {
+                continue;
+            }
+
+            foreach ($group['rows'] ?? [] as $rowIndex => $row) {
+                $instrumentId = (string) ($row['name']['value'] ?? '');
+
+                if (isset($verifiedDates[$instrumentId])) {
+                    $gridData[$groupIndex]['rows'][$rowIndex]['calibrationdoneDATE'] =
+                        $verifiedDates[$instrumentId];
+                }
+            }
+        }
+
+        return $gridData;
     }
 
     private static function processDataHasKey(
@@ -1421,7 +1486,8 @@ class UnplannedCalibrationManagementService
 
                 CalibrationDateHelper::updateCalibrationDoneDate(
                     $processRecord->id,
-                    $doneDate->toDateString()
+                    $doneDate->toDateString(),
+                    true
                 );
 
                 CalibrationManagementNextDateHelper::updatePreviousCalibrationDate(
