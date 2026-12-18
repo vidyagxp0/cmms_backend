@@ -87,7 +87,7 @@ class DashboardController extends Controller
             ];
 
             $data = DB::table($tables[$type])
-                /* apply department filter only for department wise masters */
+                ->where('disabled_status', false)
                 ->when(in_array($type, $departmentWiseTypes, true), function ($query) use ($departmentId) {
                     $query->where('department_id', $departmentId);
                 })
