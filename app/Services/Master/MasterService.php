@@ -33,7 +33,6 @@ class MasterService
                 'id' => 'required|integer',
                 'field_key' => 'required|string|max:255',
                 'attachments' => 'required|array|min:1',
-                'attachments.*' => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:20480'
             ]
         );
 
@@ -126,7 +125,6 @@ class MasterService
                 'status' => 'required|boolean',
                 'status_remark' => 'required|string|max:2000',
                 'attachments' => 'nullable|array',
-                'attachments.*' => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx,xls,xlsx|max:20480'
             ]
         );
 
