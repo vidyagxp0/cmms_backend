@@ -1944,7 +1944,7 @@ class CalibrationManagementService
     public static function getInstrumentCalibrationHistory(Request $request)
     {
         $request->validate([
-            'process_record_id' => 'required|integer|exists:process_records,id',
+            'record_id' => 'required|integer|exists:process_records,id',
             'instrument_id' => 'required|integer|exists:instrument_masters,id',
         ]);
 
@@ -1952,7 +1952,7 @@ class CalibrationManagementService
             $instrumentId = (int) $request->instrument_id;
 
             $dates = CalibrationDateHelper::getPreviousCalibrationDates(
-                $request->process_record_id,
+                $request->record_id,
                 [$instrumentId]
             );
 

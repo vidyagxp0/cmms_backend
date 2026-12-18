@@ -306,6 +306,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('delete-master-attachment', [MasterController::class, 'deleteAttachment'])->name('delete-master-attachment');
 
         /* get instrument calibration history */
-        Route::get('/instrument-calibration-history', [CalibrationManagementController::class, 'getInstrumentCalibrationHistory'])->name('instrument-calibration-history');
+        Route::post('/instrument-calibration-history', [CalibrationManagementController::class, 'getInstrumentCalibrationHistory'])->name('instrument-calibration-history');
     });
 });
