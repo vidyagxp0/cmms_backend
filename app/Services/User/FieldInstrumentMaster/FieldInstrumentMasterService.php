@@ -38,7 +38,7 @@ class FieldInstrumentMasterService
             'category',
             'checklist_config',
             'stage_id',
-            'process_id',            
+            'process_id',
             'hod_review_comments',
             'qa_review_comments',
             'initiator_id',
@@ -53,12 +53,12 @@ class FieldInstrumentMasterService
     {
         try {
             $categoryMap = [
-                'critical'     => 'C',
+                'critical' => 'C',
                 'non critical' => 'NC',
-                'indicative'   => 'I',
-                'c'            => 'C',
-                'nc'           => 'NC',
-                'i'            => 'I',
+                'indicative' => 'I',
+                'c' => 'C',
+                'nc' => 'NC',
+                'i' => 'I',
             ];
 
             $categoryKey = strtolower(str_replace(['-', '_'], ' ', trim((string) $request->category)));
@@ -75,10 +75,10 @@ class FieldInstrumentMasterService
                             ->orWhere('location', 'like', "%{$search}%");
                     });
                 })
-                ->when($category, fn ($query, $category) => $query->where('category', $category))
-                ->when($request->department_id, fn ($query, $departmentId) => $query->where('department_id', $departmentId))
+                ->when($category, fn($query, $category) => $query->where('category', $category))
+                ->when($request->department_id, fn($query, $departmentId) => $query->where('department_id', $departmentId))
                 ->when($request->status, function ($query, $status) {
-                    $query->whereHas('stage', fn ($q) => $q->where('name', $status));
+                    $query->whereHas('stage', fn($q) => $q->where('name', $status));
                 })
                 ->with('stage', 'process', 'initiator')
                 ->orderByDesc('id')
@@ -236,11 +236,11 @@ class FieldInstrumentMasterService
     {
         try {
             $equipments = FieldInstrumentMaster::where(function ($query) {
-                    $query->where('is_imported', true)
-                        ->orWhereHas('stage', function ($q) {
-                            $q->where('name', 'Closed - Done');
-                        });
-                })
+                $query->where('is_imported', true)
+                    ->orWhereHas('stage', function ($q) {
+                        $q->where('name', 'Closed - Done');
+                    });
+            })
                 ->orderBy('id', 'asc')
                 ->paginate(25);
 
@@ -341,9 +341,9 @@ class FieldInstrumentMasterService
 
     /* Friendly labels where Str::headline() is not good enough */
     private const AUDIT_FIELD_LABELS = [
-        'instrument_id_no'        => 'Instrument ID No.',
-        'sr_no_model_no'          => 'Sr. No. / Model No.',
-        'checklist_config'        => 'Checklist Configuration',
+        'instrument_id_no' => 'Instrument ID No.',
+        'sr_no_model_no' => 'Sr. No. / Model No.',
+        'checklist_config' => 'Checklist Configuration',
         'calibration_test_points' => 'Calibration Test Points',
     ];
 
@@ -391,9 +391,9 @@ class FieldInstrumentMasterService
             }
 
             /*
-            * Fetch normal Field Instrument Master audits and
-            * Activity Performed audits for this instrument.
-            */
+             * Fetch normal Field Instrument Master audits and
+             * Activity Performed audits for this instrument.
+             */
             $query = DB::table('audits')
                 ->where('record_id', $instrument->id)
                 ->where(function ($query) {
@@ -450,7 +450,7 @@ class FieldInstrumentMasterService
             foreach ($audits as $audit) {
                 $old = self::decodeAuditValue($audit->old_value);
                 $new = self::decodeAuditValue($audit->new_value);
-                
+
                 if (strtolower(trim((string) $audit->action)) === 'activity performed') {
                     $oldData = is_array($old) ? $old : [];
                     $newData = is_array($new) ? $new : [];
@@ -521,6 +521,33 @@ class FieldInstrumentMasterService
                         continue;
                     }
 
+                    /* handle attachment audits */
+                    if (self::isAttachmentAuditField($key)) {
+                        $oldAttachments = self::formatAttachmentAuditValue($oldRaw);
+                        $newAttachments = self::formatAttachmentAuditValue($newRaw);
+
+                        if ($oldAttachments === null && $newAttachments === null) {
+                            continue;
+                        }
+
+                        $rows->push([
+                            'id' => $audit->id . '-' . $key,
+                            'audit_id' => $audit->id,
+                            'action' => $action,
+                            'field' => $newAttachments[0]['field']
+                                ?? $oldAttachments[0]['field']
+                                ?? 'Attachment',
+                            'old_value' => $oldAttachments,
+                            'new_value' => $newAttachments,
+                            'remarks' => $audit->description,
+                            'performed_by' => $user,
+                            'performed_at' => $date,
+                        ]);
+
+                        continue;
+                    }
+
+                    /* format normal audit values */
                     $oldText = self::formatAuditValue(
                         $oldRaw,
                         'Previous configuration'
@@ -529,8 +556,8 @@ class FieldInstrumentMasterService
                     $newText = self::formatAuditValue(
                         $newRaw,
                         strtolower($action) === 'created'
-                            ? 'Configured'
-                            : 'Updated configuration'
+                        ? 'Configured'
+                        : 'Updated configuration'
                     );
 
                     if ($oldText === null && $newText === null) {
@@ -552,13 +579,22 @@ class FieldInstrumentMasterService
                 }
             }
 
-            /* search across displayed audit columns */
+            /* search audit columns */
             if ($search !== '') {
                 $needle = mb_strtolower($search);
 
                 $rows = $rows->filter(function ($row) use ($needle) {
                     $text = implode(' ', array_map(
-                        fn ($value) => (string) ($value ?? ''),
+                        function ($value) {
+                            if (is_array($value)) {
+                                return json_encode(
+                                    $value,
+                                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                                );
+                            }
+
+                            return (string) ($value ?? '');
+                        },
                         [
                             $row['action'] ?? '',
                             $row['field'] ?? '',
@@ -635,6 +671,68 @@ class FieldInstrumentMasterService
         return $value;
     }
 
+    /* identify attachment audit fields */
+    private static function isAttachmentAuditField(string $key): bool
+    {
+        return in_array($key, [
+            'attachments',
+            'instrument_attachment',
+            'certificate_attachment',
+            'status_attachment'
+        ], true);
+    }
+
+    /* format attachment audit values */
+    private static function formatAttachmentAuditValue($value): ?array
+    {
+        $value = self::decodeAuditValue($value);
+
+        if (!is_array($value) || empty($value)) {
+            return null;
+        }
+
+        $attachments = [];
+
+        foreach ($value as $attachment) {
+            if (!is_array($attachment)) {
+                continue;
+            }
+
+            /* normalize attachment keys */
+            $attachment = array_change_key_case($attachment, CASE_LOWER);
+
+            $field = $attachment['field']
+                ?? $attachment['label']
+                ?? Str::headline(
+                    $attachment['field_key']
+                    ?? $attachment['attachment_field']
+                    ?? 'Attachment'
+                );
+
+            $name = $attachment['original_name']
+                ?? $attachment['name']
+                ?? $attachment['file_name']
+                ?? null;
+
+            $url = $attachment['file_url']
+                ?? $attachment['url']
+                ?? null;
+
+            /* skip invalid attachments */
+            if (empty($name) && empty($url)) {
+                continue;
+            }
+
+            $attachments[] = [
+                'field' => $field,
+                'name' => $name,
+                'url' => $url
+            ];
+        }
+
+        return !empty($attachments) ? $attachments : null;
+    }
+
     /* Turn any value into display text. Returns null when there is nothing to show. */
     private static function formatAuditValue($value, string $complexLabel = 'Configured'): ?string
     {
@@ -662,8 +760,8 @@ class FieldInstrumentMasterService
 
             if ($isScalarList) {
                 $parts = array_filter(
-                    array_map(fn ($v) => trim((string) $v), $value),
-                    fn ($v) => $v !== ''
+                    array_map(fn($v) => trim((string) $v), $value),
+                    fn($v) => $v !== ''
                 );
                 return $parts ? implode(', ', $parts) : null;
             }
@@ -675,7 +773,7 @@ class FieldInstrumentMasterService
         return null;
     }
 
-    
+
     /* move Field Instrument Master process record stage */
     public static function moveStage(RecordActivityRequest $request, $id)
     {
@@ -842,7 +940,8 @@ class FieldInstrumentMasterService
     {
         try {
             $user = Auth::user();
-            if (!$user) return ResponseHelper::error('Unauthenticated.', 401);
+            if (!$user)
+                return ResponseHelper::error('Unauthenticated.', 401);
 
             $record = FieldInstrumentMaster::with(['stage', 'process'])->findOrFail($id);
             $roles = $user->roles()->pluck('name')->toArray();
