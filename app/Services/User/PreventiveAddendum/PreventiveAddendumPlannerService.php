@@ -74,7 +74,11 @@ class PreventiveAddendumPlannerService
             if ($request->has('gridData') && is_array($request->gridData) && !empty($request->gridData)) {
                 /* strip temp row identifiers before saving */
                 $gridData = array_map(function ($row) {
-                    unset($row['_rowId'], $row['row_id']);
+                    unset(
+                        $row['_rowId'],
+                        $row['allow_child_creation'],
+                        $row['eligible_months']
+                    );
                     return $row;
                 }, $request->gridData);
 
@@ -122,7 +126,7 @@ class PreventiveAddendumPlannerService
         }
     }
 
-    /* fetch a single process record with related data */
+    /* fetch preventive addendum planner record */
     public static function getPrevetineAddendumPlanner($id)
     {
         try {
@@ -140,6 +144,7 @@ class PreventiveAddendumPlannerService
                 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'
             ];
 
+            /* Frequency tolerance days */
             $frequencyDays = [
                 'monthly' => 7,
                 'quarterly' => 7,
@@ -153,7 +158,7 @@ class PreventiveAddendumPlannerService
 
             $today = Carbon::today('Asia/Kolkata');
 
-            /* Get existing child records */
+            /* Fetch existing child records */
             $childRecords = ProcessRecord::where('parent_id', $id)
                 ->where('is_child', 1)
                 ->get(['row_id', 'planned_month'])
@@ -171,15 +176,17 @@ class PreventiveAddendumPlannerService
                     $eligibleMonths = [];
                     $scheduledMonths = [];
 
+                    /* Get already created months */
                     $createdMonths = $childRecords
                         ->get($rowId, collect())
                         ->pluck('planned_month')
                         ->filter()
+                        ->map(fn($month) => strtolower(trim($month)))
                         ->unique()
                         ->values()
                         ->toArray();
 
-                    /* Prepare planned schedule */
+                    /* Prepare planned schedules */
                     foreach ($months as $month) {
                         $plannedDate = $row[$month . '_planned']['value'] ?? null;
                         $frequency = $row[$month . '_frequency']['value'] ?? '';
@@ -197,7 +204,7 @@ class PreventiveAddendumPlannerService
                         $allowedDays = $frequencyDays[$frequency] ?? null;
 
                         $date = Carbon::parse(
-                            $plannedDate,
+                            self::normalizeGridDateValue($plannedDate),
                             'Asia/Kolkata'
                         )->startOfDay();
 
@@ -213,52 +220,32 @@ class PreventiveAddendumPlannerService
                         ->sortBy(fn($item) => $item['date']->timestamp)
                         ->values();
 
-                    /* Find last created scheduled month */
-                    $lastCreatedIndex = null;
-
-                    foreach ($scheduledMonths as $index => $schedule) {
-                        if (in_array($schedule['month'], $createdMonths, true)) {
-                            $lastCreatedIndex = $index;
-                        }
-                    }
-
                     /* Validate sequential child creation */
-                    foreach ($scheduledMonths as $index => $schedule) {
+                    foreach ($scheduledMonths as $schedule) {
                         $month = $schedule['month'];
                         $date = $schedule['date'];
                         $allowedDays = $schedule['allowed_days'];
 
-                        /* Skip previously created schedules */
+                        /* Skip already created months */
                         if (in_array($month, $createdMonths, true)) {
                             continue;
                         }
 
-                        /* Only allow next schedule after first child */
-                        if (
-                            $lastCreatedIndex !== null &&
-                            $index !== $lastCreatedIndex + 1
-                        ) {
-                            continue;
-                        }
-
-                        /* Validate frequency window */
-                        if ($allowedDays !== null) {
-                            $startDate = $date->copy()->subDays($allowedDays);
-                            $endDate = $date->copy()->addDays($allowedDays);
-
-                            if (
-                                $today->isSameMonth($date) &&
-                                $today->betweenIncluded($startDate, $endDate)
-                            ) {
-                                $eligibleMonths[] = $month;
-                                break;
-                            }
-                        }
-
-                        /* Do not skip next schedule after first child */
-                        if ($lastCreatedIndex !== null) {
+                        /* Validate schedule frequency */
+                        if ($allowedDays === null) {
                             break;
                         }
+
+                        /* Calculate earliest creation date */
+                        $startDate = $date->copy()->subDays($allowedDays);
+
+                        /* Allow overdue child creation */
+                        if ($today->greaterThanOrEqualTo($startDate)) {
+                            $eligibleMonths[] = $month;
+                        }
+
+                        /* Prevent skipping pending schedules */
+                        break;
                     }
 
                     /* Set child creation eligibility */
@@ -536,9 +523,12 @@ class PreventiveAddendumPlannerService
                         );
                     }
 
-                    /* Remove temporary row identifier before saving */
                     $gridDataForSave = array_map(function ($row) {
-                        unset($row['_rowId']);
+                        unset(
+                            $row['_rowId'],
+                            $row['allow_child_creation'],
+                            $row['eligible_months']
+                        );
                         return $row;
                     }, $gridData);
 
@@ -548,9 +538,12 @@ class PreventiveAddendumPlannerService
                         ]);
                     }
                 } elseif (!empty($gridData)) {
-                    /* Remove temporary row identifier before saving */
                     $gridDataForSave = array_map(function ($row) {
-                        unset($row['_rowId']);
+                        unset(
+                            $row['_rowId'],
+                            $row['allow_child_creation'],
+                            $row['eligible_months']
+                        );
                         return $row;
                     }, $gridData);
 
@@ -946,7 +939,11 @@ class PreventiveAddendumPlannerService
     /* fields skipped from grid audit logs */
     private static function isExcludedGridAuditField($key): bool
     {
-        return in_array($key, ['calibrationFrequencyStartDate'], true);
+        return in_array($key, [
+            'calibrationFrequencyStartDate',
+            'allow_child_creation',
+            'eligible_months'
+        ], true);
     }
 
     /* turn a full grid row into audit-log field entries */
