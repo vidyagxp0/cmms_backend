@@ -97,20 +97,41 @@ class ProcessRecordService
     {
         try {
             $processNames = (array) $processNames;
-
             $perPage = min(max((int) ($request->per_page ?? 10), 1), 100);
+
+            /* Support existing date formats */
+            $dateExpression = "COALESCE(
+                STR_TO_DATE(initiation_date, '%d-%b-%Y %H:%i:%s'),
+                STR_TO_DATE(initiation_date, '%d/%m/%Y %H:%i:%s'),
+                STR_TO_DATE(initiation_date, '%Y-%m-%d %H:%i:%s')
+            )";
 
             $records = ProcessRecord::with(['process', 'department', 'initiator', 'stage'])
                 ->whereHas('process', fn($query) => $query->whereIn('name', $processNames))
                 ->when($request->search, function ($query) use ($request) {
                     $search = $request->search;
 
-                    /* match on short description or any related name field */
+                    /* Search related record fields */
                     $query->where(function ($query) use ($search) {
                         $query->where('short_description', 'like', "%{$search}%")
                             ->orWhereHas('process', fn($q) => $q->where('name', 'like', "%{$search}%"))
                             ->orWhereHas('initiator', fn($q) => $q->where('name', 'like', "%{$search}%"))
-                            ->orWhereHas('department', fn($q) => $q->where('name', 'like', "%{$search}%"));
+                            ->orWhereHas('department', fn($q) => $q->where('name', 'like', "%{$search}%"))
+                            /* Search JSON record number */
+                            ->orWhereRaw("
+                                EXISTS (
+                                    SELECT 1
+                                    FROM JSON_TABLE(
+                                        process_records.process_data,
+                                        '$[*]' COLUMNS (
+                                            field_key VARCHAR(255) PATH '$.key',
+                                            field_value VARCHAR(255) PATH '$.value'
+                                        )
+                                    ) AS fields
+                                    WHERE fields.field_key = 'recordNumber'
+                                    AND fields.field_value LIKE ?
+                                )
+                            ", ["%{$search}%"]);
                     });
                 })
                 ->when($request->process, function ($query) use ($request) {
@@ -119,12 +140,24 @@ class ProcessRecordService
                 ->when($request->status, function ($query) use ($request) {
                     $query->whereHas('stage', fn($q) => $q->where('name', $request->status));
                 })
-                /* filter by child_type column on process_records (single value or array) */
+                /* Filter by child type */
                 ->when($request->filled('child_type'), function ($query) use ($request) {
                     $query->whereIn('child_type', (array) $request->child_type);
                 })
-                ->when($request->start_date, fn($query) => $query->whereDate('initiation_date', '>=', $request->start_date))
-                ->when($request->end_date, fn($query) => $query->whereDate('initiation_date', '<=', $request->end_date))
+                /* Filter by start date */
+                ->when($request->filled('start_date'), function ($query) use ($request, $dateExpression) {
+                    $query->whereRaw(
+                        "DATE($dateExpression) >= ?",
+                        [$request->start_date]
+                    );
+                })
+                /* Filter by end date */
+                ->when($request->filled('end_date'), function ($query) use ($request, $dateExpression) {
+                    $query->whereRaw(
+                        "DATE($dateExpression) <= ?",
+                        [$request->end_date]
+                    );
+                })
                 ->orderBy('id', 'desc')
                 ->paginate($perPage);
 
