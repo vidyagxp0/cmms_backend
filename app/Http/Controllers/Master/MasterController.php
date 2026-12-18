@@ -33,4 +33,17 @@ class MasterController extends Controller
             ], 500);
         }
     }
+
+    /* delete master attachment */
+    public function deleteAttachment(Request $request)
+    {
+        try {
+            return MasterService::deleteAttachment($request);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to delete attachment.',
+            ], 500);
+        }
+    }
 }

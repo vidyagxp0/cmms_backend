@@ -299,4 +299,109 @@ class MasterService
             }
         }
     }
+
+    /* master attachment delete api */
+    public static function deleteAttachment(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|integer',
+            'field_key' => 'required|string|max:255',
+            'file_name' => 'required|string|max:255'
+        ]);
+
+        if ($validator->fails()) {
+            return ResponseHelper::error($validator->errors()->first(), 422);
+        }
+
+        try {
+            DB::beginTransaction();
+
+            /* fetch master record */
+            $record = DB::table($request->type)
+                ->where('id', $request->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$record) {
+                DB::rollBack();
+                return ResponseHelper::error('Record not found.', 404);
+            }
+
+            /* decode existing attachments */
+            $existingAttachments = self::decodeAttachments(
+                $record->instrument_attachment
+            );
+
+            /* find matching attachment */
+            $attachmentsToDelete = array_values(array_filter(
+                $existingAttachments,
+                fn($attachment) => is_array($attachment)
+                    && ($attachment['field_key'] ?? null) === $request->field_key
+                    && ($attachment['file_name'] ?? null) === $request->file_name
+            ));
+
+            if (empty($attachmentsToDelete)) {
+                DB::rollBack();
+                return ResponseHelper::error('Attachment not found.', 404);
+            }
+
+            /* retain remaining attachments */
+            $remainingAttachments = array_values(array_filter(
+                $existingAttachments,
+                fn($attachment) => !(
+                    is_array($attachment)
+                    && ($attachment['field_key'] ?? null) === $request->field_key
+                    && ($attachment['file_name'] ?? null) === $request->file_name
+                )
+            ));
+
+            /* update master attachments */
+            DB::table($request->type)
+                ->where('id', $request->id)
+                ->update([
+                    'instrument_attachment' => json_encode(
+                        $remainingAttachments,
+                        JSON_THROW_ON_ERROR
+                    ),
+                    'updated_at' => now()
+                ]);
+
+            DB::commit();
+
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return ResponseHelper::error(
+                'Failed to delete attachment.',
+                500
+            );
+        }
+
+        /* delete physical attachment */
+        try {
+            foreach ($attachmentsToDelete as $attachment) {
+                $filePath = public_path(
+                    self::UPLOAD_DIRECTORY . '/' .
+                    $request->type . '/' .
+                    basename($attachment['file_name'])
+                );
+
+                if (File::exists($filePath) && !File::delete($filePath)) {
+                    throw new \RuntimeException('Physical file deletion failed.');
+                }
+            }
+        } catch (\Throwable $e) {
+            return ResponseHelper::error(
+                'Attachment removed from database, but physical file deletion failed.',
+                500
+            );
+        }
+        return ResponseHelper::success([
+            'id' => $request->id,
+            'type' => $request->type,
+            'field_key' => $request->field_key,
+            'deleted_file_name' => $request->file_name,
+            'attachments' => $remainingAttachments
+        ], 'Attachment deleted successfully.');
+    }
 }
