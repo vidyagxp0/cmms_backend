@@ -89,6 +89,12 @@ class CalibrationManagementService
                     $request->gridData
                 );
 
+                /* Apply historical calibration dates */
+                $gridData = CalibrationDateHelper::applyPreviousCalibrationDates(
+                    $processRecord->id,
+                    $gridData
+                );
+
                 $gridRecord = GridRecord::create([
                     'process_record_id' => $processRecord->id,
                     'grid_data' => $gridData,
@@ -700,6 +706,13 @@ class CalibrationManagementService
                     'process_record_id',
                     $processRecord->id
                 )->first();
+
+                /* Apply historical calibration dates */
+                $gridData = CalibrationDateHelper::applyPreviousCalibrationDates(
+                    $processRecord->id,
+                    $gridData,
+                    self::decodeMasterGrid($gridRecord?->grid_data ?? [])
+                );
 
                 if ($gridRecord) {
                     $oldGridData = is_array($gridRecord->grid_data)
@@ -1745,17 +1758,18 @@ class CalibrationManagementService
                 ProcessRecord::class
             );
 
-            /* Update calibration done date on QA verification */
+            /* update calibration done dates for data field not for grid  */
             if ((int) $activity->id === 13) {
                 $doneDate = $performedAt->copy()->timezone('Asia/Kolkata');
 
-                /* grid: master instruments done date (in-house) */
+                /* Update master instrument dates */
                 CalibrationDateHelper::updateCalibrationDoneDate(
                     $processRecord->id,
-                    $doneDate->toDateString()
+                    $doneDate->toDateString(),
+                    true
                 );
 
-                /* process_data: previousCalibrationDate (needed for vendor, where the grid is empty) */
+                /* Update process calibration date */
                 self::updatePreviousCalibrationDate(
                     $processRecord,
                     $doneDate->format('d/m/Y')
@@ -1923,5 +1937,40 @@ class CalibrationManagementService
         }
 
         return array_values($normalized);
+    }
+
+
+    /* Fetch instrument calibration history */
+    public static function getInstrumentCalibrationHistory(Request $request)
+    {
+        $request->validate([
+            'process_record_id' => 'required|integer|exists:process_records,id',
+            'instrument_id' => 'required|integer|exists:instrument_masters,id',
+        ]);
+
+        try {
+            $instrumentId = (int) $request->instrument_id;
+
+            $dates = CalibrationDateHelper::getPreviousCalibrationDates(
+                $request->process_record_id,
+                [$instrumentId]
+            );
+
+            return ResponseHelper::success(
+                [
+                    'instrument_id' => $instrumentId,
+                    'calibration_done_date' =>
+                        $dates[$instrumentId]['calibration_done_date'] ?? null,
+                ],
+                'Calibration history fetched successfully.'
+            );
+        } catch (\Exception $e) {
+            report($e);
+
+            return ResponseHelper::error(
+                'Failed to fetch calibration history.',
+                500
+            );
+        }
     }
 }

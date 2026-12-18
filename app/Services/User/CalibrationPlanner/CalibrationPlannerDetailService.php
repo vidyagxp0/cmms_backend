@@ -83,6 +83,7 @@ class CalibrationPlannerDetailService
         $planner->setAttribute('qa_verification_rows', self::buildQaVerificationRows($children, $qaDates));
     }
 
+    /* build calibration grid row */
     private static function buildGridRow(array $row, $index, Collection $children, Collection $followUps, Collection $followChildren, array $qaDates): array
     {
         $rowId = (string) self::resolveRowId($row, $index);
@@ -90,36 +91,65 @@ class CalibrationPlannerDetailService
         $months = self::resolveCategoryMonths(self::readGridValue($row, 'category'));
         $next = ($planned && $months) ? $planned->copy()->addMonthsNoOverflow($months) : null;
 
-        $rowChildren = self::sortChildren($children->filter(fn($child) => (string) $child->row_id === $rowId));
+        $rowChildren = self::sortChildren(
+            $children->filter(fn($child) => (string) $child->row_id === $rowId)
+        );
 
-        /* 2nd child of row, else follow-up planner */
-        $nextChild = $rowChildren->get(1) ?? self::findNextCycleChild($row, $next, $followUps, $followChildren);
+        /* Resolve existing child records */
+        $firstChild = $rowChildren->first();
+        $nextChild = $rowChildren->get(1) ?? self::findNextCycleChild(
+            $row,
+            $next,
+            $followUps,
+            $followChildren
+        );
 
-        $row = self::writeGridValue($row, 'calibrationDoneDate', self::qaDateOf($rowChildren->first(), $qaDates));
+        /* Preserve existing date synchronization */
+        $row = self::writeGridValue($row, 'calibrationDoneDate', self::qaDateOf($firstChild, $qaDates));
         $row = self::writeGridValue($row, 'nextPlannedDate', $next?->toDateString());
         $row = self::writeGridValue($row, 'nextCalibrationDoneDate', self::qaDateOf($nextChild, $qaDates));
 
-        /* created flags */
-        $firstCreated = $rowChildren->isNotEmpty();
-        $secondCreated = $firstCreated && $nextChild !== null;
+        /* Calculate existing child count */
+        $childCount = $rowChildren->count();
 
-        /* button opens 30 days before the planned date */
+        $firstCreated = $childCount >= 1;
+        $secondCreated = $firstCreated && ($childCount >= 2 || $nextChild !== null);
+
+        /* Check planned date eligibility */
         $firstWindowOpen = self::isWithinCreateWindow($planned);
         $secondWindowOpen = self::isWithinCreateWindow($next);
 
+        /* Validate first child creation */
+        $canCreateFirstChild = $childCount === 0
+            && $firstWindowOpen;
+
+        /* Validate second child creation */
+        $canCreateSecondChild = $childCount === 1
+            && !$secondCreated
+            && $secondWindowOpen;
+
+        /* Set child creation flags */
         $row = self::writeGridValue($row, 'is_first_child_created', $firstCreated);
         $row = self::writeGridValue($row, 'is_second_child_created', $secondCreated);
         $row = self::writeGridValue($row, 'child_count', (int) $firstCreated + (int) $secondCreated);
-        $row = self::writeGridValue($row, 'can_create_first_child', $firstWindowOpen && !$firstCreated);
+        $row = self::writeGridValue($row, 'can_create_first_child', $canCreateFirstChild);
+        $row = self::writeGridValue($row, 'can_create_second_child', $canCreateSecondChild);
 
-        return self::writeGridValue($row, 'can_create_second_child', $firstCreated && $secondWindowOpen && !$secondCreated);
+        return $row;
     }
 
-    /* true when today is 30 days or less before the date (or the date has passed) */
+    /* Validate overdue creation window */
     private static function isWithinCreateWindow(?Carbon $date, int $days = 30): bool
     {
-        return $date !== null && $date->copy()->subDays($days)->lte(Carbon::today());
-    }
+        if ($date === null) {
+            return false;
+        }
+
+        $today = Carbon::today('Asia/Kolkata');
+        $startDate = $date->copy()->subDays($days);
+
+        return $today->greaterThanOrEqualTo($startDate);
+    }      
 
     private static function findNextCycleChild(array $row, ?Carbon $next, Collection $followUps, Collection $followChildren)
     {

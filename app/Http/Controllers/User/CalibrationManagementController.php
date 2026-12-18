@@ -100,4 +100,20 @@ class CalibrationManagementController extends Controller
             ], 500);
         }
     }
+
+    /* get calibration management instrument history data */
+    public function getInstrumentCalibrationHistory(Request $request)
+    {
+        try {
+            return CalibrationManagementService::getInstrumentCalibrationHistory(
+                $request
+            );
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to retrieve instrument dates.',
+                'error' => $e->getMessage(),
+            ], 500);
+        }
+    }
 }
