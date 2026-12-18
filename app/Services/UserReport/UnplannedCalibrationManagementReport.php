@@ -363,103 +363,45 @@ class UnplannedCalibrationManagementReport
     private static function prepareCalibrationResultRows($rows)
     {
         $result = [];
-        $hasValue = fn($value) => $value !== null && $value !== '';
-
-        /* Identify active numbered columns across all rows */
-        $activeNumberedColumns = [
-            'masterinstrumentreadings' => false,
-            'unitundercalibrationreading' => false,
-            'errorin' => false,
-        ];
-
+        $active = [];
+        /* Collect populated reading columns */
         foreach ($rows as $row) {
             foreach ($row as $key => $field) {
-                $value = self::getRowFieldValue($row, $key);
-
-                if (!$hasValue($value))
-                    continue;
-
-                foreach ($activeNumberedColumns as $prefix => $active) {
-                    if (preg_match('/^' . $prefix . '\d+$/i', $key)) {
-                        $activeNumberedColumns[$prefix] = true;
-                    }
+                $value = is_array($field) ? ($field['value'] ?? null) : $field;
+                if (is_scalar($value) && !in_array(trim((string) $value), ['', '-'], true)) {
+                    $active[strtolower($key)] = true;
                 }
             }
         }
-
         foreach ($rows as $row) {
-            if (!is_array($row))
-                continue;
-
             $preparedRow = [];
-
             foreach ($row as $key => $field) {
                 if ($key === 'row_id') {
                     $preparedRow[$key] = $field;
                     continue;
                 }
-
                 $lowerKey = strtolower($key);
-
-                if ($lowerKey === 'result')
-                    continue;
-
-                $fieldValue = self::getRowFieldValue($row, $key);
-                $group = null;
-
-                /* Hide unused base columns */
-                if (
-                    isset($activeNumberedColumns[$lowerKey]) &&
-                    $activeNumberedColumns[$lowerKey] &&
-                    !$hasValue($fieldValue)
-                ) {
+                if ($lowerKey === 'result' || !isset($active[$lowerKey])) {
                     continue;
                 }
-
-                /* Identify column groups */
-                if (
-                    str_starts_with($lowerKey, 'masterinstrumentreadings') ||
-                    str_starts_with($lowerKey, 'reading')
-                ) {
-                    $group = 'Master Instrument Readings in';
-                } elseif (
-                    str_starts_with($lowerKey, 'unitundercalibrationreading') ||
-                    str_starts_with($lowerKey, 'result')
-                ) {
-                    $group = 'Unit under calibration Readings in';
-                } elseif (
-                    str_starts_with($lowerKey, 'errorin') ||
-                    $lowerKey === 'error'
-                ) {
-                    $group = 'Error in';
-                }
-
-                $fieldLabel = self::formatGridColumnLabel(
-                    $key,
-                    'calibrationResults',
-                    is_array($field) ? ($field['label'] ?? null) : null
-                );
-
-                /* Prepare numbered error labels */
-                if (preg_match('/^errorin(\d+)$/i', $key, $matches)) {
-                    $fieldLabel = 'Error in ' . $matches[1];
-                }
-
+                $group = match (true) {
+                    str_starts_with($lowerKey, 'masterinstrumentreadings'), str_starts_with($lowerKey, 'reading') => 'Master Instrument Readings in',
+                    str_starts_with($lowerKey, 'unitundercalibrationreading'), str_starts_with($lowerKey, 'result') => 'Unit Under Calibration Readings in',
+                    str_starts_with($lowerKey, 'errorin'), $lowerKey === 'error' => 'Error in',
+                    default => null,
+                };
                 $preparedRow[$key] = [
                     'key' => $key,
-                    'label' => $fieldLabel,
-                    'value' => $fieldValue,
+                    'label' => self::formatGridColumnLabel($key, 'calibrationResults', is_array($field) ? ($field['label'] ?? null) : null),
+                    'value' => is_array($field) ? ($field['value'] ?? null) : $field,
                     'group' => $group,
                 ];
             }
-
-            if (!empty($preparedRow)) {
-                $result[] = $preparedRow;
-            }
+            $result[] = $preparedRow;
         }
-
         return $result;
     }
+
 
     /* get a grid row field value */
     private static function getRowFieldValue($row, $key)

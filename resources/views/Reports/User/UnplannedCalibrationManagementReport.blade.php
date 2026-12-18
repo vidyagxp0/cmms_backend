@@ -554,138 +554,80 @@
                     @if(isset($grids['calibrationResults']))
                         @php
                             $rows = $grids['calibrationResults']['rows'] ?? [];
-                            $masterReadingColumns = [];
-                            $unitReadingColumns = [];
-                            $errorColumns = [];
-
-                            /* Collect columns across all grid rows */
+                            $groups = ['Master Instrument Readings in' => [], 'Unit Under Calibration Readings in' => [], 'Error in' => []];
+                            /* Collect populated grid columns */
                             foreach ($rows as $row) {
                                 foreach ($row as $key => $field) {
-                                    if ($key === 'row_id' || !is_array($field)) {
-                                        continue;
-                                    }
-
-                                    $group = $field['group'] ?? null;
-                                    $column = [
-                                        'key' => $key,
-                                        'label' => $field['label'] ?? $key,
-                                    ];
-
-                                    if ($group === 'Master Instrument Readings in') {
-                                        $masterReadingColumns[$key] = $column;
-                                    } elseif ($group === 'Unit under calibration Readings in') {
-                                        $unitReadingColumns[$key] = $column;
-                                    } elseif ($group === 'Error in') {
-                                        $errorColumns[$key] = $column;
-                                    }
+                                    if (!is_array($field) || !isset($groups[$field['group'] ?? ''])) continue;
+                                    $value = $field['value'] ?? null;
+                                    if (!is_scalar($value) || in_array(trim((string) $value), ['', '-'], true)) continue;
+                                    $groups[$field['group']][$key] = $key;
                                 }
                             }
-
-                            /* Maintain column sequence */
-                            uksort($masterReadingColumns, 'strnatcasecmp');
-                            uksort($unitReadingColumns, 'strnatcasecmp');
-                            uksort($errorColumns, 'strnatcasecmp');
-
-                            /* Extract measurement units from grid values */
-                            $getColumnUnit = function ($key) use ($rows, $cellValue) {
+                            foreach ($groups as &$columns) { uksort($columns, 'strnatcasecmp'); }
+                            unset($columns);
+                            $master = $groups['Master Instrument Readings in'];
+                            $unit = $groups['Unit Under Calibration Readings in'];
+                            $errors = $groups['Error in'];
+                            $allColumns = array_merge(array_values($master), array_values($unit), array_values($errors));
+                            $twoRows = !empty($master) || !empty($unit);
+                            /* Extract units without readings */
+                            $getUnit = function ($key) use ($rows, $cellValue) {
                                 $units = [];
-
                                 foreach ($rows as $row) {
                                     $value = $cellValue($row, $key);
-
-                                    if (!is_scalar($value) || $value === '-') {
-                                        continue;
-                                    }
-
-                                    if (preg_match('/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(.+)$/u', trim((string) $value), $matches)) {
-                                        $unit = trim($matches[1]);
-
-                                        if ($unit !== '' && !is_numeric($unit)) {
-                                            $units[] = $unit;
-                                        }
+                                    if (!is_scalar($value)) continue;
+                                    if (preg_match('/^[+-]?(?:\d+(?:[:.]\d+)+|\d+(?:[.,]\d+)?|\.\d+)(?:\s*([^\d\s].*))?$/u', trim((string) $value), $match)) {
+                                        $symbol = trim($match[1] ?? '');
+                                        if ($symbol !== '') $units[] = $symbol;
                                     }
                                 }
-
-                                $units = array_unique($units);
-
-                                return count($units) === 1 ? reset($units) : '';
+                                return implode(' / ', array_unique($units));
                             };
+                            $columnWidth = 95 / max(1, count($allColumns));
                         @endphp
-
                         <div class="section grid-section">
                             <div class="grid-title">Calibration Results</div>
-
-                            @if(!empty($rows))
-                                <table class="grid-table">
+                            @if(!empty($allColumns))
+                                <table class="grid-table" style="table-layout: fixed; width: 100%;">
+                                    <colgroup>
+                                        <col style="width: 5%;">
+                                        @foreach($allColumns as $column)
+                                            <col style="width: {{ $columnWidth }}%;">
+                                        @endforeach
+                                    </colgroup>
                                     <thead>
                                         <tr>
-                                            <th class="grid-number" rowspan="2">Sr. No.</th>
-
-                                            @if(!empty($masterReadingColumns))
-                                                <th colspan="{{ count($masterReadingColumns) }}">
-                                                    Master Instrument Readings in
-                                                </th>
-                                            @endif
-
-                                            @if(!empty($unitReadingColumns))
-                                                <th colspan="{{ count($unitReadingColumns) }}">
-                                                    Unit Under Calibration Readings in
-                                                </th>
-                                            @endif
-
-                                            @foreach($errorColumns as $column)
-                                                @php
-                                                    $unit = $getColumnUnit($column['key']);
-                                                @endphp
-
-                                                <th rowspan="2">
-                                                    {{ $unit !== '' ? 'Error in ' . $unit : $column['label'] }}
-                                                </th>
+                                            <th rowspan="{{ $twoRows ? 2 : 1 }}" style="width: 5%;">Sr. No.</th>
+                                            @foreach(['Master Instrument Readings in' => $master, 'Unit Under Calibration Readings in' => $unit] as $heading => $columns)
+                                                @if(!empty($columns))
+                                                    <th colspan="{{ count($columns) }}">{{ $heading }}</th>
+                                                @endif
+                                            @endforeach
+                                            @foreach($errors as $key)
+                                                <th rowspan="{{ $twoRows ? 2 : 1 }}">{{ $getUnit($key) !== '' ? 'Error in ' . $getUnit($key) : 'Error' }}</th>
                                             @endforeach
                                         </tr>
-
-                                        <tr>
-                                            @foreach($masterReadingColumns as $column)
-                                                @php
-                                                    $unit = $getColumnUnit($column['key']);
-                                                @endphp
-
-                                                <th>
-                                                    {{ $column['label'] }}
-                                                    @if($unit !== '')
-                                                        ({{ $unit }})
-                                                    @endif
-                                                </th>
-                                            @endforeach
-
-                                            @foreach($unitReadingColumns as $column)
-                                                @php
-                                                    $unit = $getColumnUnit($column['key']);
-                                                @endphp
-
-                                                <th>
-                                                    {{ $column['label'] }}
-                                                    @if($unit !== '')
-                                                        ({{ $unit }})
-                                                    @endif
-                                                </th>
-                                            @endforeach
-                                        </tr>
+                                        @if($twoRows)
+                                            <tr>
+                                                @foreach([$master, $unit] as $columns)
+                                                    @foreach($columns as $key)
+                                                        @php
+                                                            $symbol = $getUnit($key);
+                                                            $number = preg_match('/(\d+)$/', $key, $matches) ? $matches[1] : null;
+                                                        @endphp
+                                                        <th>{{ $number !== null ? 'Symbol ' . $number . ($symbol !== '' ? ' (' . $symbol . ')' : '') : ($symbol !== '' ? $symbol : 'Reading') }}</th>
+                                                    @endforeach
+                                                @endforeach
+                                            </tr>
+                                        @endif
                                     </thead>
-
                                     <tbody>
                                         @foreach($rows as $rowIndex => $row)
                                             <tr>
-                                                <td class="grid-number">{{ $rowIndex + 1 }}</td>
-
-                                                @foreach(array_merge(
-                                                        $masterReadingColumns,
-                                                        $unitReadingColumns,
-                                                        $errorColumns
-                                                    ) as $column)
-                                                    <td class="grid-value">
-                                                        {{ $cellValue($row, $column['key']) }}
-                                                    </td>
+                                                <td>{{ $rowIndex + 1 }}</td>
+                                                @foreach($allColumns as $key)
+                                                    <td class="grid-value">{{ $cellValue($row, $key) }}</td>
                                                 @endforeach
                                             </tr>
                                         @endforeach
@@ -696,7 +638,6 @@
                             @endif
                         </div>
                     @endif
-
                     {{-- Master instruments details --}}
                     @if(isset($grids['masterInstrumentsDetails']))
                         @php

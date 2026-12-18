@@ -350,83 +350,45 @@ class CalibrationManagementReportService
     private static function prepareCalibrationResultRows($rows)
     {
         $result = [];
-
-        /* numbered (1, 2 ...) or single, decided for the whole grid so columns stay aligned */
-        $useMasterNumbered = self::gridHasNumberedValue($rows, '/^masterinstrumentreadings\d+$/i');
-        $useUnitNumbered = self::gridHasNumberedValue($rows, '/^unitundercalibrationreading\d+$/i');
-        $useErrorNumbered = self::gridHasNumberedValue($rows, '/^errorin\d+$/i');
-
+        $active = [];
+        /* Collect populated reading columns */
         foreach ($rows as $row) {
-            if (!is_array($row)) {
-                continue;
+            foreach ($row as $key => $field) {
+                $value = is_array($field) ? ($field['value'] ?? null) : $field;
+                if (is_scalar($value) && !in_array(trim((string) $value), ['', '-'], true)) {
+                    $active[strtolower($key)] = true;
+                }
             }
-
+        }
+        foreach ($rows as $row) {
             $preparedRow = [];
-
             foreach ($row as $key => $field) {
                 if ($key === 'row_id') {
-                    $preparedRow['row_id'] = $field;
+                    $preparedRow[$key] = $field;
                     continue;
                 }
-
-                $lowerKey = strtolower((string) $key);
-
-                if ($lowerKey === 'result') {
+                $lowerKey = strtolower($key);
+                if ($lowerKey === 'result' || !isset($active[$lowerKey])) {
                     continue;
                 }
-
-                /* master instrument readings: numbered OR single */
-                if ($lowerKey === 'masterinstrumentreadings' && $useMasterNumbered) {
-                    continue;
-                }
-                if (preg_match('/^masterinstrumentreadings\d+$/i', $key) && !$useMasterNumbered) {
-                    continue;
-                }
-
-                /* unit under calibration readings: numbered OR single */
-                if ($lowerKey === 'unitundercalibrationreading' && $useUnitNumbered) {
-                    continue;
-                }
-                if (preg_match('/^unitundercalibrationreading\d+$/i', $key) && !$useUnitNumbered) {
-                    continue;
-                }
-
-                /* error in: numbered OR single */
-                if ($lowerKey === 'errorin' && $useErrorNumbered) {
-                    continue;
-                }
-                if (preg_match('/^errorin\d+$/i', $key) && !$useErrorNumbered) {
-                    continue;
-                }
-
-                $fieldValue = is_array($field) ? ($field['value'] ?? null) : $field;
-                $fieldLabel = self::formatGridColumnLabel($key, 'calibrationResults', is_array($field) ? ($field['label'] ?? null) : null);
-
-                if (str_starts_with($lowerKey, 'masterinstrumentreadings') || str_starts_with($lowerKey, 'reading')) {
-                    $group = 'Master Instrument Readings in';
-                } elseif (str_starts_with($lowerKey, 'unitundercalibrationreading') || str_starts_with($lowerKey, 'result')) {
-                    $group = 'Unit Under Calibration Readings in';
-                } elseif ($lowerKey === 'error' || str_starts_with($lowerKey, 'errorin')) {
-                    $group = 'Error in';
-                } else {
-                    $group = null;
-                }
-
+                $group = match (true) {
+                    str_starts_with($lowerKey, 'masterinstrumentreadings'), str_starts_with($lowerKey, 'reading') => 'Master Instrument Readings in',
+                    str_starts_with($lowerKey, 'unitundercalibrationreading'), str_starts_with($lowerKey, 'result') => 'Unit Under Calibration Readings in',
+                    str_starts_with($lowerKey, 'errorin'), $lowerKey === 'error' => 'Error in',
+                    default => null,
+                };
                 $preparedRow[$key] = [
                     'key' => $key,
-                    'label' => $fieldLabel,
-                    'value' => $fieldValue,
+                    'label' => self::formatGridColumnLabel($key, 'calibrationResults', is_array($field) ? ($field['label'] ?? null) : null),
+                    'value' => is_array($field) ? ($field['value'] ?? null) : $field,
                     'group' => $group,
                 ];
             }
-
-            if (!empty($preparedRow)) {
-                $result[] = $preparedRow;
-            }
+            $result[] = $preparedRow;
         }
-
         return $result;
     }
+
 
     /* check if any row in the grid has a numbered value */
     private static function gridHasNumberedValue($rows, $pattern)
