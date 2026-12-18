@@ -300,10 +300,11 @@ class MasterService
         }
     }
 
-    /* master attachment delete api */
+    /* delete master attachment */
     public static function deleteAttachment(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            // 'type' => 'required|in:' . implode(',', self::TABLES),
             'id' => 'required|integer',
             'field_key' => 'required|string|max:255',
             'file_name' => 'required|string|max:255'
@@ -313,12 +314,32 @@ class MasterService
             return ResponseHelper::error($validator->errors()->first(), 422);
         }
 
+        $type = $request->input('type');
+        $id = $request->input('id');
+        $fieldKey = $request->input('field_key');
+        $fileName = $request->input('file_name');
+
+        /* identify certificate attachment */
+        $isCertificate = $fieldKey === 'certificate_attachment';
+
+        if ($isCertificate && $type !== 'instrument_masters') {
+            return ResponseHelper::error(
+                'Certificate attachments are only available for instrument masters.',
+                422
+            );
+        }
+
+        /* resolve attachment column */
+        $column = $isCertificate
+            ? 'certificate_attachment'
+            : 'instrument_attachment';
+
         try {
             DB::beginTransaction();
 
             /* fetch master record */
-            $record = DB::table($request->type)
-                ->where('id', $request->id)
+            $record = DB::table($type)
+                ->where('id', $id)
                 ->lockForUpdate()
                 ->first();
 
@@ -329,15 +350,31 @@ class MasterService
 
             /* decode existing attachments */
             $existingAttachments = self::decodeAttachments(
-                $record->instrument_attachment
+                $record->{$column}
             );
 
-            /* find matching attachment */
+            /* match attachment fields */
+            $matchesAttachment = function ($attachment) use (
+                $isCertificate,
+                $fieldKey,
+                $fileName
+            ) {
+                if (!is_array($attachment)) {
+                    return false;
+                }
+
+                $storedFieldKey = $isCertificate
+                    ? ($attachment['attachment_field'] ?? null)
+                    : ($attachment['field_key'] ?? null);
+
+                return $storedFieldKey === $fieldKey
+                    && ($attachment['file_name'] ?? null) === $fileName;
+            };
+
+            /* find matching attachments */
             $attachmentsToDelete = array_values(array_filter(
                 $existingAttachments,
-                fn($attachment) => is_array($attachment)
-                    && ($attachment['field_key'] ?? null) === $request->field_key
-                    && ($attachment['file_name'] ?? null) === $request->file_name
+                $matchesAttachment
             ));
 
             if (empty($attachmentsToDelete)) {
@@ -348,18 +385,14 @@ class MasterService
             /* retain remaining attachments */
             $remainingAttachments = array_values(array_filter(
                 $existingAttachments,
-                fn($attachment) => !(
-                    is_array($attachment)
-                    && ($attachment['field_key'] ?? null) === $request->field_key
-                    && ($attachment['file_name'] ?? null) === $request->file_name
-                )
+                fn($attachment) => !$matchesAttachment($attachment)
             ));
 
-            /* update master attachments */
-            DB::table($request->type)
-                ->where('id', $request->id)
+            /* update attachment column */
+            DB::table($type)
+                ->where('id', $id)
                 ->update([
-                    'instrument_attachment' => json_encode(
+                    $column => json_encode(
                         $remainingAttachments,
                         JSON_THROW_ON_ERROR
                     ),
@@ -371,36 +404,56 @@ class MasterService
         } catch (\Throwable $e) {
             DB::rollBack();
 
+            Log::error('Master attachment deletion failed', [
+                'type' => $type,
+                'id' => $id,
+                'field_key' => $fieldKey,
+                'error' => $e->getMessage()
+            ]);
+
             return ResponseHelper::error(
                 'Failed to delete attachment.',
                 500
             );
         }
 
-        /* delete physical attachment */
+        /* resolve attachment directory */
+        $directory = $isCertificate
+            ? 'uploads/instrument-attachments'
+            : self::UPLOAD_DIRECTORY . '/' . $type;
+
+        /* delete physical attachments */
         try {
             foreach ($attachmentsToDelete as $attachment) {
                 $filePath = public_path(
-                    self::UPLOAD_DIRECTORY . '/' .
-                    $request->type . '/' .
-                    basename($attachment['file_name'])
+                    $directory . '/' . basename($attachment['file_name'])
                 );
 
                 if (File::exists($filePath) && !File::delete($filePath)) {
-                    throw new \RuntimeException('Physical file deletion failed.');
+                    throw new \RuntimeException(
+                        'Physical file deletion failed.'
+                    );
                 }
             }
         } catch (\Throwable $e) {
+            Log::error('Master file deletion failed', [
+                'type' => $type,
+                'id' => $id,
+                'file_name' => $fileName,
+                'error' => $e->getMessage()
+            ]);
+
             return ResponseHelper::error(
                 'Attachment removed from database, but physical file deletion failed.',
                 500
             );
         }
+
         return ResponseHelper::success([
-            'id' => $request->id,
-            'type' => $request->type,
-            'field_key' => $request->field_key,
-            'deleted_file_name' => $request->file_name,
+            'id' => $id,
+            'type' => $type,
+            'field_key' => $fieldKey,
+            'deleted_file_name' => $fileName,
             'attachments' => $remainingAttachments
         ], 'Attachment deleted successfully.');
     }
