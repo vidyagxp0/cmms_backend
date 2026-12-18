@@ -42,7 +42,8 @@ class SpareInstrumentMasterService
             'department_id',
             'asset_code',
             'capacity',
-            'category'
+            'category',
+            'is_workflow_required',
         ];
     }
 

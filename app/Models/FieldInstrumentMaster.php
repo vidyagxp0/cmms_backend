@@ -39,6 +39,7 @@ class FieldInstrumentMaster extends Model
         'instrument_attachment',
         'status_attachment',
         'status_remark',
+        'is_workflow_required',
     ];
 
     protected $casts = [

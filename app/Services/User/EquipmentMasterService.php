@@ -44,7 +44,8 @@ class EquipmentMasterService
             'initiator_id',
             'department_id',
             'asset_code',
-            'capacity'
+            'capacity',
+            'is_workflow_required',
         ];
     }
 

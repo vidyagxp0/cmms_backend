@@ -42,7 +42,8 @@ class DepartmentEquipmentMasterService
             'hod_review_comments',
             'qa_review_comments',
             'cancellation_remark',
-            'cancellation_attachment'
+            'cancellation_attachment',
+            'is_workflow_required'
         ];
     }
 
