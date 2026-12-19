@@ -28,8 +28,34 @@ class CalibrationDateHelper
                 continue;
             }
 
+            $originalGridData = $gridData;
+            $instrumentIds = [];
+            $previousDates = [];
             $oldChanges = [];
             $newChanges = [];
+
+            /* Collect selected instrument IDs */
+            if ($preserveHistoricalDates) {
+                foreach ($gridData as $group) {
+                    if (($group['name'] ?? null) !== 'masterInstrumentsDetails') {
+                        continue;
+                    }
+
+                    foreach ($group['rows'] ?? [] as $row) {
+                        $instrumentId = $row['name']['value'] ?? null;
+
+                        if (!empty($instrumentId)) {
+                            $instrumentIds[] = $instrumentId;
+                        }
+                    }
+                }
+
+                /* Fetch historical calibration dates */
+                $previousDates = self::getPreviousCalibrationDates(
+                    $processRecordId,
+                    $instrumentIds
+                );
+            }
 
             foreach ($gridData as $groupIndex => $group) {
                 if (
@@ -45,27 +71,14 @@ class CalibrationDateHelper
                         continue;
                     }
 
+                    $instrumentId = (string) ($row['name']['value'] ?? '');
+
                     $field = $row['calibrationdoneDATE'] ?? null;
 
-                    /* Preserve inherited calibration date */
-                    if (
-                        $preserveHistoricalDates &&
-                        is_array($field) &&
-                        !empty($field['source_record_id']) &&
-                        !empty($field['value'])
-                    ) {
-                        continue;
-                    }
-                    
                     $oldDate = is_array($field)
                         ? ($field['value'] ?? null)
                         : $field;
 
-                    if ($oldDate === $calibrationDoneDate) {
-                        continue;
-                    }
-
-                    /* Preserve existing field structure */
                     $field = is_array($field)
                         ? $field
                         : [
@@ -73,11 +86,39 @@ class CalibrationDateHelper
                             'label' => 'calibrationdoneDATE',
                         ];
 
-                    $field['value'] = $calibrationDoneDate;
+                    $newDate = $calibrationDoneDate;
 
-                    $gridData[$groupIndex]['rows'][$rowIndex]['calibrationdoneDATE'] = $field;
+                    if ($preserveHistoricalDates) {
+                        /* Preserve saved historical date */
+                        if (
+                            !empty($field['source_record_id']) &&
+                            !empty($oldDate)
+                        ) {
+                            $newDate = $oldDate;
+                        } elseif (isset($previousDates[$instrumentId])) {
+                            /* Restore previous calibration date */
+                            $history = $previousDates[$instrumentId];
 
-                    /* Prepare old audit values */
+                            $newDate = $history['calibration_done_date'];
+
+                            $field['source_record_id'] =
+                                $history['source_record_id'];
+                        } else {
+                            /* Remove invalid historical reference */
+                            unset($field['source_record_id']);
+                        }
+                    }
+
+                    $field['value'] = $newDate;
+
+                    $gridData[$groupIndex]['rows'][$rowIndex]['calibrationdoneDATE'] =
+                        $field;
+
+                    /* Skip unchanged audit values */
+                    if ($oldDate === $newDate) {
+                        continue;
+                    }
+
                     $oldChanges[] = [
                         'grid_label' => 'Master Instruments Details',
                         'row' => $rowIndex + 1,
@@ -90,7 +131,6 @@ class CalibrationDateHelper
                         ],
                     ];
 
-                    /* Prepare new audit values */
                     $newChanges[] = [
                         'grid_label' => 'Master Instruments Details',
                         'row' => $rowIndex + 1,
@@ -98,38 +138,38 @@ class CalibrationDateHelper
                             [
                                 'key' => 'calibrationdoneDATE',
                                 'label' => 'Calibration Done Date',
-                                'value' => $calibrationDoneDate,
+                                'value' => $newDate,
                             ],
                         ],
                     ];
                 }
             }
 
-            if (empty($newChanges)) {
-                continue;
+            /* Save updated grid data */
+            if ($originalGridData !== $gridData) {
+                $gridRecord->update([
+                    'grid_data' => $gridData,
+                ]);
             }
 
-            /* Update grid data */
-            $gridRecord->update([
-                'grid_data' => $gridData,
-            ]);
-
-            /* Record grid audit */
-            UserAuditHelper::log(
-                'Grid Record',
-                'Updated',
-                'Calibration done date updated on QA verification.',
-                $gridRecord->id,
-                [
-                    'process_record_id' => $processRecordId,
-                    'grid_data' => $oldChanges,
-                ],
-                [
-                    'process_record_id' => $processRecordId,
-                    'grid_data' => $newChanges,
-                ],
-                GridRecord::class
-            );
+            /* Record calibration date audit */
+            if (!empty($newChanges)) {
+                UserAuditHelper::log(
+                    'Grid Record',
+                    'Updated',
+                    'Calibration done date updated on QA verification.',
+                    $gridRecord->id,
+                    [
+                        'process_record_id' => $processRecordId,
+                        'grid_data' => $oldChanges,
+                    ],
+                    [
+                        'process_record_id' => $processRecordId,
+                        'grid_data' => $newChanges,
+                    ],
+                    GridRecord::class
+                );
+            }
         }
     }
 
@@ -150,7 +190,7 @@ class CalibrationDateHelper
 
         $records = ProcessRecord::with('gridRecords')
             ->where('process_id', $currentRecord->process_id)
-            ->where('id', '!=', $processRecordId)
+            ->where('id', '<', $processRecordId)
             ->whereHas('stage', function ($query) {
                 $query->where('name', 'Closed - Done');
             })
