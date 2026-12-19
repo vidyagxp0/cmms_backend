@@ -31,6 +31,10 @@ class AddendumFieldInstrumentReportService
         'is_first_child_created',
         'child_count',
         'can_create_first_child',
+        'nextplanneddate',
+        'nextcalibrationdonedate',
+        'can_create_second_child',
+        'is_second_child_created',
     ];
 
     /* generate field instrument calibration addendum report */

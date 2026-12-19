@@ -485,10 +485,10 @@ class AddendumCalibrationManagementReport
         $lowerKey = strtolower((string) $key);
         if ($gridName === 'calibrationResults') {
             $labels = [
-                'masterinstrumentreadings' => 'Master Instrument Readings in',
+                'masterinstrumentreadings' => 'Symbol',
                 'masterinstrumentreadings1' => 'Symbol 1',
                 'masterinstrumentreadings2' => 'Symbol 2',
-                'unitundercalibrationreading' => 'Unit Under Calibration Readings in',
+                'unitundercalibrationreading' => 'Symbol',
                 'unitundercalibrationreading1' => 'Symbol 1',
                 'unitundercalibrationreading2' => 'Symbol 2',
                 'errorin' => 'Error in',

@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\GridRecord;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Carbon\Carbon;
 
 class CalibrationPlannerService
 {
@@ -337,9 +338,18 @@ class CalibrationPlannerService
                         : [];
 
                     /* Compare grid rows before saving */
-                    $gridChanges = self::getGridDataChanges(
-                        $oldGridData,
+                    $oldGridDataForAudit = self::appendNextPlannedDate(
+                        $oldGridData
+                    );
+
+                    $newGridDataForAudit = self::appendNextPlannedDate(
                         $gridData
+                    );
+
+                    /* Compare grid audit values */
+                    $gridChanges = self::getGridDataChanges(
+                        $oldGridDataForAudit,
+                        $newGridDataForAudit
                     );
 
                     /* Deleted rows */
@@ -1040,5 +1050,67 @@ class CalibrationPlannerService
             DB::rollBack();
             return ResponseHelper::error($e->getMessage(), 500);
         }
+    }
+
+    /* calculate next planned date */
+    private static function appendNextPlannedDate(array $gridData): array
+    {
+        foreach ($gridData as $index => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            $plannedDate = self::extractGridColumnValue(
+                $row['plannedDate'] ?? null
+            );
+
+            $category = self::extractGridColumnValue(
+                $row['category'] ?? null
+            );
+
+            $category = strtoupper(trim((string) $category));
+
+            $months = match ($category) {
+                'C', 'CRITICAL' => 6,
+                'NC', 'NON CRITICAL', 'NON-CRITICAL' => 12,
+                'I', 'INDICATIVE' => 24,
+                default => null,
+            };
+
+            $nextPlannedDate = self::extractGridColumnValue(
+                $row['nextPlannedDate'] ?? null
+            );
+
+            /* Calculate missing next date */
+            if (empty($nextPlannedDate) && !empty($plannedDate) && $months !== null) {
+                try {
+                    $normalizedDate = self::normalizeGridDateValue(
+                        $plannedDate
+                    );
+
+                    $date = Carbon::createFromFormat(
+                        '!Y-m-d',
+                        $normalizedDate,
+                        'Asia/Kolkata'
+                    );
+
+                    if ($date && $date->format('Y-m-d') === $normalizedDate) {
+                        $nextPlannedDate = $date
+                            ->addMonthsNoOverflow($months)
+                            ->format('d/m/Y');
+                    }
+                } catch (\Exception $e) {
+                    $nextPlannedDate = null;
+                }
+            }
+
+            $gridData[$index]['nextPlannedDate'] = [
+                'key' => 'nextPlannedDate',
+                'label' => 'Next Planned Date',
+                'value' => $nextPlannedDate,
+            ];
+        }
+
+        return $gridData;
     }
 }

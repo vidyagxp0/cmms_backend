@@ -411,6 +411,7 @@ class UserAuditHelper
             'errorin' => 'Error in',
             'schedulerDate' => 'Scheduler Date',
             'calibrationDate' => 'Calibration Date',
+            'nextPlannedDate' => 'Next Calibration Planned Date',
         ];
 
         return $labels[$key] ?? self::formatGridLabel($key);

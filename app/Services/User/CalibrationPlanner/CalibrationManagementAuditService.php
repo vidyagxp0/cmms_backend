@@ -1008,20 +1008,34 @@ class CalibrationManagementAuditService
     /* display label for an attachment field */
     private static function getAttachmentFieldLabel($field): string
     {
+        $normalized = preg_replace(
+            '/[^a-z0-9]/',
+            '',
+            strtolower((string) $field)
+        );
+
         $labels = [
             'attachment' => 'Attachment',
-            'implementorAttachment' => 'HOD / Designee Review Attachment',
-            'hod_review_attachment' => 'HOD Review Comment',
-            'user_dept_review_attachment' => 'User Department Review Attachment',
-            'qa_review_attachment' => 'QA Review Attachment',
-            'cancellation_attachment' => 'Cancellation Attachment',
+            'certificateattachment' => 'Certificate Attachment',
+            'implementorattachment' => 'HOD / Designee Review Attachment',
+            'hodreviewattachment' => 'HOD Review Attachment',
+            'userdeptreviewattachment' => 'User Department Review Attachment',
+            'userdeptsecondreviewattachment' => 'User Department Second Review Attachment',
+            'engineerreviewattachment' => 'Engineering Department Review Attachment',
+            'qareviewattachment' => 'QA Review Attachment',
+            'qaapprovalattachment' => 'QA Approval Attachment',
+            'cancellationattachment' => 'Cancellation Attachment',
         ];
 
-        if (isset($labels[$field])) {
-            return $labels[$field];
+        if (isset($labels[$normalized])) {
+            return $labels[$normalized];
         }
 
-        return UserAuditHelper::formatAuditFieldLabel($field);
+        /* Format remaining attachment keys */
+        $label = preg_replace('/([a-z0-9])([A-Z])/', '$1 $2', (string) $field);
+        $label = str_replace(['_', '-'], ' ', $label);
+
+        return ucwords(strtolower(trim($label)));
     }
 
     /* checklist record audit - one row per changed field */
