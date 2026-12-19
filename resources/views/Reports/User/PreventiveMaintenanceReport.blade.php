@@ -280,8 +280,7 @@
         <div class="report-banner">
             {{ $header['report_title'] ?? 'Preventive Maintenance Report' }}
         </div>
-        
-        @endif
+
         {{-- Report sections --}}
         @foreach($sections ?? [] as $section)
             @if(($section['type'] ?? 'fields') === 'checklist')

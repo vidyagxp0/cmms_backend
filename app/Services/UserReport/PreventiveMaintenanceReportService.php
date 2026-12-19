@@ -263,7 +263,7 @@ class PreventiveMaintenanceReportService
             );
         } catch (Throwable $e) {
             report($e);
-            return ResponseHelper::error('Failed to generate preventive maintenance report.', 500);
+            return ResponseHelper::error($e->getMessage(), 500);
         }
     }
 
