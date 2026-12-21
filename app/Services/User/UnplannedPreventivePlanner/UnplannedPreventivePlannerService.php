@@ -2,6 +2,7 @@
 
 namespace App\Services\User\UnplannedPreventivePlanner;
 
+use App\Helpers\MasterHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
@@ -188,14 +189,27 @@ class UnplannedPreventivePlannerService
                 'checklistRecords'
             ])->findOrFail($id);
 
+            /* Fetch selected disabled equipment */
+            $processRecord->disabled_equipments =
+                MasterHelper::getDisabledEquipments($processRecord);
+
             return ResponseHelper::success(
                 $processRecord,
                 'Process record fetched successfully.'
             );
-        } catch (\Exception $e) {
+
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
             return ResponseHelper::error(
                 'Process record not found.',
                 404
+            );
+
+        } catch (\Exception $e) {
+            report($e);
+
+            return ResponseHelper::error(
+                'Failed to fetch unplanned preventive planner record.',
+                500
             );
         }
     }

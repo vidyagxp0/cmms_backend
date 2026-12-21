@@ -2,6 +2,7 @@
 
 namespace App\Services\User\AddendumFieldInstrument;
 
+use App\Helpers\MasterHelper;
 use App\Helpers\ResponseHelper;
 use App\Models\ProcessRecord;
 use Carbon\Carbon;
@@ -31,12 +32,21 @@ class AddendumCalibrationDetailService
 
             self::refreshPlannerDates($planner);
 
+            /* Fetch selected disabled instruments */
+            $planner->setAttribute(
+                'disabled_instruments',
+                MasterHelper::getDisabledInstruments($planner)
+            );
+
             return ResponseHelper::success(
                 $planner,
                 'Process record fetched successfully.'
             );
         } catch (ModelNotFoundException $e) {
-            return ResponseHelper::error('Process record not found.', 404);
+            return ResponseHelper::error(
+                'Process record not found.',
+                404
+            );
         } catch (\Throwable $e) {
             return ResponseHelper::error($e->getMessage(), 500);
         }

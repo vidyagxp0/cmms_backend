@@ -2,6 +2,7 @@
 
 namespace App\Services\User\PreventiveAddendum;
 
+use App\Helpers\MasterHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
 use App\Services\Notification\ActivityNotificationService;
@@ -257,6 +258,10 @@ class PreventiveAddendumPlannerService
 
                 $gridRecord->grid_data = $gridData;
             }
+
+            /* Fetch selected disabled equipment */
+            $processRecord->disabled_equipments =
+                MasterHelper::getDisabledEquipments($processRecord);
 
             return ResponseHelper::success(
                 $processRecord,

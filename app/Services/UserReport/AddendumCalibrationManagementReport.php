@@ -306,19 +306,33 @@ class AddendumCalibrationManagementReport
         }
         return false;
     }
+    
     /* Extract measurement unit */
     private static function getMeasurementUnit($rows, $key)
     {
         foreach ($rows as $row) {
             $value = self::getRowFieldValue($row, $key);
-            if (is_string($value) && preg_match('/^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)\s*(.*?)\s*$/u', $value, $matches)) {
-                if (trim($matches[1]) !== '') {
-                    return trim($matches[1]);
+
+            if (!is_string($value) || trim($value) === '') {
+                continue;
+            }
+
+            if (preg_match(
+                '/^\s*[+-]?(?:\d+(?:[.:]\d+)*|\.\d+)\s*(.*?)\s*$/u',
+                $value,
+                $matches
+            )) {
+                $unit = trim($matches[1]);
+
+                if ($unit !== '') {
+                    return $unit;
                 }
             }
         }
+
         return '';
     }
+
     /* Prepare calibration result rows */
     private static function prepareCalibrationResultRows($rows)
     {
