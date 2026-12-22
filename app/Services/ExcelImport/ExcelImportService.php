@@ -11,7 +11,7 @@ use RuntimeException;
 
 class ExcelImportService
 {
-    private const EQUIPMENT_MASTER_STAGE_ID = 83;
+    private const EQUIPMENT_MASTER_STAGE_ID = null;
     private const COLUMN_MAP = [
         'master_instrument' => [
             2 => 'instrument_name',
