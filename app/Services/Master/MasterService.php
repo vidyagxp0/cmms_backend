@@ -64,7 +64,7 @@ class MasterService
                 'field_key' => 'required|string|max:255',
                 'Type' => 'sometimes|required|in:single-file,multiple-file',
                 'attachments' => 'required|array|min:1',
-                'attachments.*' => 'required|file|max:20480'
+                'attachments.*' => 'required|file|mimes:pdf,doc,docx|max:20480'
             ]
         );
 

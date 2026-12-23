@@ -10,6 +10,7 @@ use Auth;
 use File;
 use Illuminate\Http\Request;
 use Str;
+use Illuminate\Support\Facades\Validator;
 
 class ProcessRecordService
 {
@@ -377,6 +378,26 @@ class ProcessRecordService
 
             if (empty($files)) {
                 return ResponseHelper::error('No attachment file was provided.', 422);
+            }
+
+            /* Validate only PDF and Word documents */
+            $validator = Validator::make(
+                ['attachments' => $files],
+                [
+                    'attachments' => 'required|array|min:1',
+                    'attachments.*' => 'required|file|mimes:pdf,doc,docx|max:20480',
+                ],
+                [
+                    'attachments.*.mimes' => 'Only PDF and Word files (DOC, DOCX) are allowed.',
+                    'attachments.*.max' => 'Each attachment must not exceed 20 MB.',
+                ]
+            );
+
+            if ($validator->fails()) {
+                return ResponseHelper::error(
+                    $validator->errors()->first(),
+                    422
+                );
             }
 
             $uploadDirectory = public_path(self::UPLOAD_DIRECTORY);
