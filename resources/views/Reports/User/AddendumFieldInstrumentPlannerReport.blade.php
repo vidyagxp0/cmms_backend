@@ -4,222 +4,10 @@
     <meta charset="UTF-8">
     <title>{{ $header['report_title'] ?? 'Calibration Addendum' }}</title>
     <style>
-        {!! file_get_contents(resource_path('views/Reports/CSS/Report.css')) !!}
-        /* Page configuration */
-        @page {
-            size: A4 landscape;
-            margin: 85px 40px 65px 40px;
-        }
-        * {
-            box-sizing: border-box;
-        }
-        html, body {
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-            color: #2a3a4d !important;
-            font-family: DejaVu Sans, sans-serif !important;
-            font-size: 8.5px !important;
-            line-height: 1.3 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
-        /* Report layout */
-        .page-wrap, .report-content {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-        }
-        .report-banner {
-            width: 100%;
-            background: #fff;
-            color: #15375b;
-            border: 1px solid #d5deea;
-            text-align: center;
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: .4px;
-            text-transform: uppercase;
-            padding: 10px 8px;
-            margin: 0 0 12px;
-            break-after: avoid;
-            page-break-after: avoid;
-        }
-        /* Document information */
-        .meta-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-            margin: 0 0 12px;
-        }
-        .meta-table td {
-            width: 50%;
-            border: 1px solid #d3dfec;
-            background: #f4f8fc;
-            color: #2a3a4d;
-            font-size: 8px;
-            padding: 9px 8px;
-            vertical-align: middle;
-        }
-        .meta-table strong {
-            color: #1f3f66;
-            font-weight: bold;
-        }
-        /* Section headings */
-        .section, .grid-section {
-            margin: 0 0 12px;
-            padding: 0;
-            break-inside: auto;
-            page-break-inside: auto;
-        }
-        .section-heading, .grid-title, .section-title {
-            background: #eaf1f8;
-            color: #1e4268;
-            border: 1px solid #d4e0ed;
-            border-left: 4px solid #3674a5;
-            border-radius: 5px;
-            font-size: 10.5px;
-            font-weight: 700;
-            letter-spacing: .4px;
-            text-transform: uppercase;
-            margin: 12px 0 10px;
-            padding: 8px 10px;
-            break-after: avoid;
-            page-break-after: avoid;
-        }
-        /* Field tables */
-        .data-table, .grid-table, .esign-table {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .data-table td {
-            border: 1px solid #d3dfec;
-            font-size: 8.5px;
-            padding: 8px 7px;
-            vertical-align: middle;
-            overflow-wrap: break-word;
-        }
-        .data-table .field-name {
-            width: 24%;
-            background: #f4f8fc;
-            color: #1f3f66;
-            font-weight: bold;
-        }
-        .data-table .field-value {
-            width: 26%;
-            background: #fff;
-            color: #2a3a4d;
-        }
-        /* Grid tables */
-        .grid-table th, .grid-table td {
-            border: 1px solid #d3dfec;
-            padding: 8px 4px;
-            text-align: center;
-            vertical-align: middle;
-            overflow-wrap: break-word;
-        }
-        .grid-table th {
-            background: #254870;
-            color: #fff;
-            font-size: 7.5px;
-            font-weight: bold;
-        }
-        .grid-table td {
-            background: #fff;
-            color: #2a3a4d;
-            font-size: 7px;
-        }
-        .grid-table tbody tr:nth-child(even) td {
-            background: #f4f8fc;
-        }
-        .empty-grid, .empty-message {
-            color: #5b6b7e;
-            background: #f4f8fc;
-            border: 1px solid #d3dfec;
-            padding: 10px;
-            font-size: 8px;
-            text-align: center;
-        }
-        /* Attachments */
-        .attachment-item {
-            margin: 0 0 2px;
-            padding: 0;
-        }
-        .attachment-link {
-            color: #246da8;
-            text-decoration: underline;
-            overflow-wrap: anywhere;
-        }
-        /* Electronic signature history */
-        .esign-section {
-            width: 100%;
-            margin: 12px 0 0;
-            padding: 0;
-            break-inside: auto;
-        }
-        .esign-table {
-            margin: 0 0 12px;
-        }
-        .esign-table th, .esign-table td {
-            border: 1px solid #d3dce7;
-            padding: 8px 7px;
-            text-align: left;
-            vertical-align: middle;
-            overflow-wrap: break-word;
-            font-size: 8px;
-        }
-        .esign-table th {
-            background: #24476b;
-            color: #fff;
-            font-weight: bold;
-        }
-        .esign-table td {
-            background: #fff;
-            color: #263449;
-        }
-        .esign-table tbody tr:nth-child(even) td {
-            background: #f5f8fc;
-        }
-        .esign-status {
-            color: #23734d;
-            font-weight: bold;
-        }
-        .esign-note {
-            margin-top: 7px;
-            padding: 7px 9px;
-            background: #f3f6fa;
-            border: 1px solid #d8e0e9;
-            color: #52647a;
-            font-size: 7.5px;
-        }
-        /* PDF pagination */
-        table {
-            break-inside: auto;
-            page-break-inside: auto;
-        }
-        thead {
-            display: table-header-group;
-        }
-        tbody {
-            display: table-row-group;
-        }
-        tr {
-            break-inside: avoid;
-            page-break-inside: avoid;
-        }
-        th, td {
-            overflow-wrap: break-word;
-        }
-        .company-box, footer {
-            display: none !important;
-        }
+        {!! file_get_contents(resource_path('views/Reports/CSS/CalibrationReport.css')) !!}
     </style>
 </head>
-<body>
+<body class="calibration-planner">
     <div class="page-wrap">
         {{-- Report title --}}
         <div class="report-banner">
@@ -258,7 +46,7 @@
                                             <tr>
                                                 <td>{{ $rowIndex + 1 }}</td>
                                                 @foreach($section['columns'] as $column)
-                                                    <td>{{ $row[$column['key']] ?? '-' }}</td>
+                                                    <td data-column="{{ $column['key'] }}" data-has-value="{{ is_scalar(($row[$column['key']] ?? null)) && !in_array(trim((string) ($row[$column['key']] ?? null)), ['', '-'], true) ? 1 : 0 }}">{{ $row[$column['key']] ?? '-' }}</td>
                                                 @endforeach
                                             </tr>
                                         @endforeach
@@ -368,7 +156,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="empty-message">No electronic signature history available.</td>
+                            <td colspan="4" class="empty-message">No electronic signature history available.</td>
                         </tr>
                     @endforelse
                 </tbody>

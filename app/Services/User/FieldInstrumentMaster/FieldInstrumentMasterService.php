@@ -10,6 +10,8 @@ use App\Models\Activity;
 use App\Models\FieldInstrumentMaster;
 use App\Models\RecordActivityHistory;
 use App\Models\User;
+use App\Services\Notification\ActivityNotificationService;
+use App\Services\User\StageValidation\StageValidationService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
@@ -138,6 +140,9 @@ class FieldInstrumentMasterService
             );
 
             DB::commit();
+
+            /* Send creation notification */
+            ActivityNotificationService::notifyCreated($equipment, (int) $equipment->initiator_id);
 
             return ResponseHelper::success(
                 $equipment,
@@ -865,6 +870,14 @@ class FieldInstrumentMasterService
                 );
             }
 
+            /* Validate mandatory activity fields */
+            $validationError = StageValidationService::validateActivity($processRecord, (int) $activity->id);
+
+            if ($validationError !== null) {
+                DB::rollBack();
+                return ResponseHelper::error($validationError, 422);
+            }
+
             /* record activity history */
             RecordActivityHistory::create([
                 'field_instrument_id' => $processRecord->id,
@@ -907,6 +920,9 @@ class FieldInstrumentMasterService
             );
 
             DB::commit();
+
+            ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+            ActivityNotificationService::syncCompletedStage($processRecord, $activity);
 
             /* return updated process record */
             $processRecord->load([

@@ -123,6 +123,9 @@ class DepartmentEquipmentMasterService
             );
 
             DB::commit();
+    
+            /* Send creation notification */
+            ActivityNotificationService::notifyCreated($equipment, (int) $equipment->initiator_id);
 
             return ResponseHelper::success(
                 $equipment,
@@ -728,6 +731,14 @@ class DepartmentEquipmentMasterService
                     'Invalid username or password.',
                     422
                 );
+            }
+
+            /* Validate mandatory activity fields */
+            $validationError = StageValidationService::validateActivity($processRecord, (int) $activity->id);
+
+            if ($validationError !== null) {
+                DB::rollBack();
+                return ResponseHelper::error($validationError, 422);
             }
 
             /* record activity history */

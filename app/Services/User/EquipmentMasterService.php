@@ -8,6 +8,8 @@ use App\Http\Requests\User\EquipmentMasterRequest;
 use App\Models\EquipmentMaster;
 use App\Models\FieldInstrumentMaster;
 use App\Models\InstrumentMaster;
+use App\Services\Notification\ActivityNotificationService;
+use App\Services\User\StageValidation\StageValidationService;
 use Illuminate\Support\Facades\DB;
 use App\Http\Requests\User\RecordActivityRequest;
 use App\Models\Activity;
@@ -133,6 +135,9 @@ class EquipmentMasterService
             );
 
             DB::commit();
+
+            /* Send creation notification */
+            ActivityNotificationService::notifyCreated($equipment, (int) $equipment->initiator_id);
 
             return ResponseHelper::success(
                 $equipment,
@@ -771,6 +776,14 @@ class EquipmentMasterService
                 );
             }
 
+            /* Validate mandatory activity fields */
+            $validationError = StageValidationService::validateActivity($processRecord, (int) $activity->id);
+
+            if ($validationError !== null) {
+                DB::rollBack();
+                return ResponseHelper::error($validationError, 422);
+            }
+
             /* record activity history */
             RecordActivityHistory::create([
                 'instrument_id' => $processRecord->id,
@@ -813,6 +826,9 @@ class EquipmentMasterService
             );
 
             DB::commit();
+
+            ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+            ActivityNotificationService::syncCompletedStage($processRecord, $activity);
 
             /* return updated process record */
             $processRecord->load([

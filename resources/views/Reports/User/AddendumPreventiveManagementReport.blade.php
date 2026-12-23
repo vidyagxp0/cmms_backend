@@ -5,285 +5,11 @@
     <meta charset="UTF-8">
     <title>{{ $header['report_title'] ?? 'Addendum Preventive Maintenance Report' }}</title>
     <style>
-        {!! file_get_contents(resource_path('views/Reports/CSS/Report.css')) !!}
-        /* Page configuration */
-        @page {
-            size: A4 landscape;
-            margin: 85px 40px 65px 40px;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        html,
-        body {
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #fff !important;
-            color: #2a3a4d !important;
-            font-family: DejaVu Sans, sans-serif !important;
-            font-size: 8px !important;
-            line-height: 1.3 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
-
-        /* Report layout */
-        .page-wrap {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-        }
-
-        .report-banner {
-            width: 100%;
-            background: #fff;
-            color: #15375b;
-            border: 1px solid #d5deea;
-            text-align: center;
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: .4px;
-            text-transform: uppercase;
-            padding: 10px 8px;
-            margin: 0 0 12px;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-
-        /* Common tables */
-        .meta-table,
-        .data-table,
-        .grid-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-
-        .meta-table {
-            margin: 0 0 12px;
-        }
-
-        .meta-table td {
-            width: 50%;
-            border: 1px solid #d3dfec;
-            background: #f4f8fc;
-            padding: 8px;
-            font-size: 7.5px;
-        }
-
-        .meta-table strong {
-            color: #1f3f66;
-        }
-
-        /* Section headings */
-        .section,
-        .grid-section {
-            margin: 0 0 12px;
-            padding: 0;
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-
-        .section-heading,
-        .grid-title {
-            background: #eaf1f8;
-            color: #1e4268;
-            border: 1px solid #d4e0ed;
-            border-left: 4px solid #3674a5;
-            border-radius: 5px;
-            font-size: 10.5px;
-            font-weight: bold;
-            letter-spacing: .4px;
-            text-transform: uppercase;
-            margin: 12px 0 10px;
-            padding: 8px 10px;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-
-        /* Field tables */
-        .data-table {
-            margin: 0 0 16px;
-        }
-
-        .data-table td,
-        .grid-table th,
-        .grid-table td {
-            border: 1px solid #d3dfec;
-            padding: 7px 5px;
-            vertical-align: middle;
-            overflow-wrap: break-word;
-            word-wrap: break-word;
-        }
-
-        .data-table td {
-            font-size: 7.5px;
-        }
-
-        .field-name {
-            width: 24%;
-            background: #f4f8fc;
-            color: #1f3f66;
-            font-weight: bold;
-        }
-
-        .field-value {
-            width: 26%;
-            background: #fff;
-            white-space: pre-line;
-        }
-
-        /* Grid and checklist tables */
-        .grid-table th {
-            background: #254870;
-            color: #fff;
-            font-size: 7px;
-            font-weight: bold;
-            text-align: center;
-        }
-
-        .grid-table td {
-            background: #fff;
-            color: #2a3a4d;
-            font-size: 7px;
-            text-align: center;
-            white-space: pre-line;
-        }
-
-        .grid-table tbody tr:nth-child(even) td {
-            background: #f4f8fc;
-        }
-
-        .checklist-table td {
-            padding: 8px 6px;
-            font-size: 7.5px;
-            line-height: 1.5;
-            vertical-align: top;
-        }
-
-        .checklist-question {
-            text-align: left !important;
-        }
-
-        .checklist-value {
-            text-align: left !important;
-        }
-
-        /* Attachments */
-        .attachment-item {
-            margin: 0 0 2px;
-            padding: 0;
-        }
-
-        .attachment-link {
-            color: #246da8;
-            text-decoration: underline;
-            overflow-wrap: anywhere;
-        }
-
-        .empty-grid {
-            color: #5b6b7e;
-            background: #f4f8fc;
-            border: 1px dashed #c5d3e3;
-            padding: 9px;
-            text-align: center;
-        }
-
-        /* PDF pagination */
-        table {
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-
-        thead {
-            display: table-header-group;
-        }
-
-        tbody {
-            display: table-row-group;
-        }
-
-        tr {
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-
-        th,
-        td {
-            overflow-wrap: break-word;
-        }
-
-        .company-box,
-        footer {
-            display: none !important;
-        }
-
-        /* Electronic signature history */
-        .esign-section {
-            width: 100%;
-            margin: 0 0 12px;
-            padding: 0 !important;
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-
-        .esign-table {
-            width: 100% !important;
-            max-width: 100% !important;
-            border-collapse: collapse !important;
-            border-spacing: 0 !important;
-            table-layout: fixed;
-            margin: 0 0 12px;
-        }
-
-        .esign-table th,
-        .esign-table td {
-            border: 1px solid #d3dfec;
-            padding: 7px 5px;
-            text-align: left;
-            vertical-align: middle;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
-            font-size: 7.5px;
-        }
-
-        .esign-table th {
-            background: #254870;
-            color: #fff;
-            font-weight: bold;
-        }
-
-        .esign-table td {
-            background: #fff;
-            color: #2a3a4d;
-        }
-
-        .esign-table tbody tr:nth-child(even) td {
-            background: #f4f8fc;
-        }
-
-        .esign-table th:first-child,
-        .esign-table td:first-child {
-            text-align: center;
-        }
-
-        .esign-status {
-            color: #23734d;
-            font-weight: bold;
-        }
-
-        .empty-message {
-            color: #5b6b7e !important;
-            background: #f4f8fc !important;
-            text-align: center !important;
-        }
+        {!! file_get_contents(resource_path('views/Reports/CSS/PreventivePlanner.css')) !!}
     </style>
 </head>
 
-<body>
+<body class="maintenance-report">
     <div class="page-wrap">
         {{-- Report title --}}
         <div class="report-banner">
@@ -321,7 +47,7 @@
                                     @foreach($section['rows'] as $rowIndex => $row)
                                         <tr>
                                             @if($includeSerialNumber)
-                                                <td>{{ $rowIndex + 1 }}</td>
+                                                <td class="sr-cell">{{ $rowIndex + 1 }}</td>
                                             @endif
                                             @foreach($section['columns'] as $column)
                                                 <td
@@ -337,7 +63,7 @@
                             <div class="empty-grid">No records available.</div>
                         @endif
                     </div>
-                                    @elseif(!empty($section['fields']))
+                @elseif(!empty($section['fields']))
                     <div class="section">
                         @if(!empty($section['title']))
                             <div class="section-heading">{{ $section['title'] }}</div>
@@ -487,20 +213,14 @@
 
         {{-- Electronic signature history --}}
         <div class="esign-section">
-            <div class="section-heading">Electronic Signature History</div>
+            <div class="section-title">Electronic Signature History</div>
             <table class="esign-table">
-                <colgroup>
-                    <col style="width: 6%;">
-                    <col style="width: 24%;">
-                    <col style="width: 45%;">
-                    <col style="width: 25%;">
-                </colgroup>
                 <thead>
                     <tr>
-                        <th>Sr. No.</th>
-                        <th>Signed By</th>
-                        <th>Activity</th>
-                        <th>Date & Time</th>
+                        <th style="width: 5%;">Sr. No.</th>
+                        <th style="width: 17%;">Signed By</th>
+                        <th style="width: 18%;">Activity</th>
+                        <th style="width: 12%;">Date & Time</th>
                     </tr>
                 </thead>
                 <tbody>

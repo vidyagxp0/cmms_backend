@@ -2,283 +2,13 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>{{ $header['report_title'] }}</title>
+    <title>{{ $header['report_title'] ?? 'Addendum Calibration Management' }}</title>
     <style>
-        {!! file_get_contents(resource_path('views/Reports/CSS/Report.css')) !!}
-        /* Page configuration */
-        @page {
-            size: A4 portrait;
-            margin: 85px 40px 65px 40px;
-        }
-        * {
-            box-sizing: border-box;
-        }
-
-        /* Note under the Result field */
-        .result-note {
-            margin: 6px 0 0 0;
-            padding: 7px 9px;
-            background: #f4f8fc;
-            border: 1px solid #d3dfec;
-            border-left: 3px solid #3674a5;
-            color: #2a3a4d;
-            font-size: 8px;
-        }
-
-        html, body {
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #ffffff !important;
-            color: #2a3a4d !important;
-            font-family: DejaVu Sans, sans-serif !important;
-            font-size: 8.5px !important;
-            line-height: 1.3 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
-        /* Report layout */
-        .page-wrap, .report-content {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-        }
-        .report-banner {
-            width: 100%;
-            background: #ffffff;
-            color: #15375b;
-            border: 1px solid #d5deea;
-            text-align: center;
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: 0.4px;
-            text-transform: uppercase;
-            padding: 10px 8px;
-            margin: 0 0 12px 0;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-        /* Document information */
-        .meta-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-            margin: 0 0 12px 0;
-        }
-        .meta-table td {
-            width: 50%;
-            border: 1px solid #d3dfec;
-            background: #f4f8fc;
-            color: #2a3a4d;
-            font-size: 8px;
-            padding: 9px 8px;
-            vertical-align: middle;
-        }
-        .meta-table td strong {
-            color: #1f3f66;
-            font-weight: bold;
-        }
-        /* Section layout */
-        .section, .grid-section {
-            margin: 0 0 12px 0;
-            padding: 0;
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-        .section-heading, .grid-title, .section-title {
-            background: #eaf1f8;
-            color: #1e4268;
-            border: 1px solid #d4e0ed;
-            border-left: 4px solid #3674a5;
-            border-radius: 5px;
-            font-size: 10.5px;
-            font-weight: 700;
-            letter-spacing: 0.4px;
-            text-transform: uppercase;
-            margin: 12px 0 10px 0;
-            padding: 8px 10px;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-        /* Common table layout */
-        .data-table, .grid-table, .review-row-table, .esign-table {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .data-table td {
-            border: 1px solid #d3dfec;
-            font-size: 8.5px;
-            padding: 8px 7px;
-            vertical-align: middle;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
-        }
-        .data-table .field-name {
-            width: 24%;
-            background: #f4f8fc;
-            color: #1f3f66;
-            font-weight: bold;
-        }
-        .data-table .field-value {
-            width: 26%;
-            background: #ffffff;
-            color: #2a3a4d;
-        }
-        /* Calibration grids */
-        .grid-table th {
-            background: #254870;
-            color: #ffffff;
-            border: 1px solid #c5d3e3;
-            font-size: 7.5px;
-            font-weight: bold;
-            text-align: center;
-            vertical-align: middle;
-            padding: 9px 4px;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
-        }
-        .grid-table td {
-            background: #ffffff;
-            color: #2a3a4d;
-            border: 1px solid #d3dfec;
-            font-size: 7px;
-            text-align: center;
-            vertical-align: middle;
-            padding: 8px 4px;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
-        }
-        .grid-table tbody tr:nth-child(even) td {
-            background: #f4f8fc;
-        }
-        .grid-number {
-            width: 5%;
-        }
-        .grid-value {
-            font-size: 7px;
-        }
-        .empty-grid, .empty-message {
-            color: #5b6b7e;
-            background: #f4f8fc;
-            border: 1px solid #d3dfec;
-            padding: 10px;
-            font-size: 8px;
-            text-align: center;
-        }
-        /* Comments and review rows */
-        .review-row-section {
-            width: 100%;
-            margin: 9px 0 0 0;
-            padding: 0;
-        }
-        .review-row-table {
-            margin-bottom: 7px;
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .review-row-table td {
-            border: 1px solid #d3dfec;
-            font-size: 8px;
-            padding: 8px 7px;
-            vertical-align: middle;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
-        }
-        .review-row-table .review-label {
-            width: 24%;
-            background: #f4f8fc;
-            color: #1f3f66;
-            font-weight: bold;
-        }
-        .review-row-table .review-value {
-            width: 26%;
-            background: #ffffff;
-            color: #2a3a4d;
-        }
-        /* Attachments */
-        .attachment-item {
-            margin: 0 0 2px 0;
-            padding: 0;
-        }
-        .attachment-link {
-            color: #246da8;
-            text-decoration: underline;
-            word-wrap: break-word;
-            overflow-wrap: anywhere;
-        }
-        /* Electronic signature history */
-        .esign-section {
-            width: 100%;
-            margin: 12px 0 0 0;
-            padding: 0;
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-        .esign-table {
-            margin: 0 0 12px 0;
-        }
-        .esign-table th, .esign-table td {
-            border: 1px solid #d3dce7;
-            padding: 8px 7px;
-            text-align: left;
-            vertical-align: middle;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
-        }
-        .esign-table th {
-            background: #24476b;
-            color: #ffffff;
-            font-size: 8px;
-            font-weight: bold;
-        }
-        .esign-table td {
-            background: #ffffff;
-            color: #263449;
-            font-size: 8px;
-        }
-        .esign-table tbody tr:nth-child(even) td {
-            background: #f5f8fc;
-        }
-        .esign-status {
-            color: #23734d;
-            font-weight: bold;
-        }
-        .esign-note {
-            margin-top: 7px;
-            padding: 7px 9px;
-            background: #f3f6fa;
-            border: 1px solid #d8e0e9;
-            color: #52647a;
-            font-size: 7.5px;
-        }
-        /* PDF pagination */
-        table {
-            border-collapse: collapse;
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-        thead {
-            display: table-header-group;
-        }
-        tbody {
-            display: table-row-group;
-        }
-        tr {
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        th, td {
-            overflow-wrap: break-word;
-        }
-        .company-box, footer {
-            display: none !important;
-        }
+        {!! file_get_contents(resource_path('views/Reports/CSS/CalibrationReport.css')) !!}
+        @page { size: A4 portrait; }
     </style>
 </head>
-<body>
+<body class="calibration-management">
     @php
         /* Read grid cell value */
         $cellValue = function ($row, $key) {
@@ -641,10 +371,10 @@
                                     <td class="grid-value">
                                         {{ $month }}
                                     </td>
-                                    <td class="grid-value">
+                                    <td class="grid-value {{ is_scalar($schedulerDate) && !in_array(trim((string) $schedulerDate), ['', '-'], true) ? 'date-planned' : '' }}">
                                         {{ $schedulerDate ?: '-' }}
                                     </td>
-                                    <td class="grid-value">
+                                    <td class="grid-value {{ is_scalar($calibrationDate) && !in_array(trim((string) $calibrationDate), ['', '-'], true) ? 'date-executed' : '' }}">
                                         {{ $calibrationDate ?: '-' }}
                                     </td>
                                 </tr>
@@ -719,10 +449,10 @@
             <table class="esign-table">
                 <thead>
                     <tr>
-                        <th style="width: 8%;">Sr. No.</th>
-                        <th style="width: 27%;">Signed By</th>
-                        <th style="width: 40%;">Activity</th>
-                        <th style="width: 25%;">Date & Time</th>
+                        <th style="width: 5%;">Sr. No.</th>
+                        <th style="width: 17%;">Signed By</th>
+                        <th style="width: 18%;">Activity</th>
+                        <th style="width: 12%;">Date & Time</th>
                     </tr>
                 </thead>
                 <tbody>

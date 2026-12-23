@@ -5,276 +5,12 @@
     <meta charset="UTF-8">
     <title>{{ $header['report_title'] ?? 'Preventive Maintenance Report' }}</title>
     <style>
-        {!! file_get_contents(resource_path('views/Reports/CSS/Report.css')) !!}
-        /* Page configuration */
-        @page {
-            size: A4 portrait;
-            margin: 85px 40px 65px 40px;
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        html,
-        body {
-            width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            background: #ffffff !important;
-            color: #2a3a4d !important;
-            font-family: DejaVu Sans, sans-serif !important;
-            font-size: 8px !important;
-            line-height: 1.3 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
-
-        /* Report layout */
-        .page-wrap {
-            width: 100%;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-
-        .report-banner {
-            width: 100%;
-            background: #ffffff;
-            color: #15375b;
-            border: 1px solid #d5deea;
-            text-align: center;
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: .4px;
-            text-transform: uppercase;
-            padding: 10px 8px;
-            margin: 0 0 12px;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-
-        /* Document information */
-        .meta-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-            margin: 0 0 12px;
-        }
-
-        .meta-table td {
-            width: 50%;
-            border: 1px solid #d3dfec;
-            background: #f4f8fc;
-            color: #2a3a4d;
-            font-size: 8px;
-            padding: 9px 8px;
-            vertical-align: middle;
-        }
-
-        .meta-table td strong {
-            color: #1f3f66;
-            font-weight: bold;
-        }
-
-        /* Common tables */
-        .data-table,
-        .grid-table,
-        .esign-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-
-        /* Section headings */
-        .section,
-        .grid-section {
-            margin: 0 0 12px;
-            padding: 0;
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-
-        .section-heading,
-        .grid-title,
-        .section-title {
-            background: #eaf1f8;
-            color: #1e4268;
-            border: 1px solid #d4e0ed;
-            border-left: 4px solid #3674a5;
-            border-radius: 5px;
-            font-size: 10.5px;
-            font-weight: 700;
-            letter-spacing: .4px;
-            text-transform: uppercase;
-            margin: 12px 0 10px;
-            padding: 8px 10px;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-
-        /* Field tables */
-        .data-table {
-            margin: 0 0 6px;
-        }
-
-        .data-table td,
-        .grid-table th,
-        .grid-table td {
-            border: 1px solid #d3dfec;
-            padding: 7px 6px;
-            vertical-align: middle;
-            overflow-wrap: break-word;
-            word-wrap: break-word;
-        }
-
-        .data-table td {
-            font-size: 7.5px;
-        }
-
-        .field-name {
-            width: 24%;
-            background: #f4f8fc;
-            color: #1f3f66;
-            font-weight: bold;
-        }
-
-        .field-value {
-            width: 26%;
-            background: #ffffff;
-            color: #2a3a4d;
-            white-space: pre-line;
-            line-height: 1.45;
-        }
-
-        .full-field-value {
-            width: 76%;
-        }
-
-        /* Checklist table */
-        .grid-table th {
-            background: #254870;
-            color: #ffffff;
-            font-size: 7px;
-            font-weight: bold;
-            text-align: center;
-        }
-
-        .grid-table td {
-            background: #ffffff;
-            color: #2a3a4d;
-            font-size: 6.8px;
-            text-align: center;
-        }
-
-        .grid-table tbody tr:nth-child(even) td {
-            background: #f4f8fc;
-        }
-
-        .checklist-table td {
-            text-align: left;
-            vertical-align: top;
-            line-height: 1.45;
-        }
-
-        .checklist-table td.sr-cell {
-            text-align: center;
-        }
-
-        /* Attachments */
-        .attachment-item {
-            margin: 0 0 2px;
-            padding: 0;
-        }
-
-        .attachment-link {
-            color: #246da8;
-            text-decoration: underline;
-            overflow-wrap: anywhere;
-            word-wrap: break-word;
-        }
-
-        /* Electronic signature history */
-        .esign-section {
-            width: 100%;
-            margin: 12px 0 0;
-            padding: 0 !important;
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-
-        .esign-table {
-            margin: 8px 0 12px;
-        }
-
-        .esign-table th,
-        .esign-table td {
-            border: 1px solid #d3dce7;
-            padding: 8px 6px;
-            text-align: left;
-            vertical-align: middle;
-            word-wrap: break-word;
-            overflow-wrap: break-word;
-            font-size: 8px;
-        }
-
-        .esign-table th {
-            background: #24476b;
-            color: #ffffff;
-            font-weight: bold;
-        }
-
-        .esign-table td {
-            background: #ffffff;
-            color: #263449;
-        }
-
-        .esign-table tbody tr:nth-child(even) td {
-            background: #f5f8fc;
-        }
-
-        .esign-status {
-            color: #23734d;
-            font-weight: bold;
-        }
-
-        .empty-message {
-            color: #5b6b7e !important;
-            background: #f4f8fc !important;
-            text-align: center !important;
-        }
-
-        /* PDF pagination */
-        table {
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-
-        thead {
-            display: table-header-group;
-        }
-
-        tbody {
-            display: table-row-group;
-        }
-
-        tr {
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-
-        th,
-        td {
-            overflow-wrap: break-word;
-        }
-
-        .company-box,
-        footer {
-            display: none !important;
-        }
+        {!! file_get_contents(resource_path('views/Reports/CSS/PreventivePlanner.css')) !!}
+        @page { size: A4 portrait; }
     </style>
 </head>
 
-<body>
+<body class="maintenance-report">
     <div class="page-wrap">
         {{-- Report title --}}
         <div class="report-banner">
@@ -348,8 +84,18 @@
 
                 {{-- Field section --}}
                 <div class="section">
-                    @if(!empty($section['title']))
-                        <div class="section-heading">{{ $section['title'] }}</div>
+                    @php
+                        $hiddenHeadings = [
+                            'engineer department review',
+                            'user department review',
+                            'qa approval',
+                        ];
+
+                        $sectionTitle = trim($section['title'] ?? '');
+                    @endphp
+
+                    @if($sectionTitle !== '' && !in_array(strtolower($sectionTitle), $hiddenHeadings, true))
+                        <div class="section-heading">{{ $sectionTitle }}</div>
                     @endif
                     <table class="data-table">
                         <colgroup>
@@ -414,10 +160,10 @@
             <table class="esign-table">
                 <thead>
                     <tr>
-                        <th style="width: 6%;">Sr. No.</th>
-                        <th style="width: 24%;">Signed By</th>
-                        <th style="width: 45%;">Activity</th>
-                        <th style="width: 25%;">Date & Time</th>
+                        <th style="width: 5%;">Sr. No.</th>
+                        <th style="width: 17%;">Signed By</th>
+                        <th style="width: 18%;">Activity</th>
+                        <th style="width: 12%;">Date & Time</th>
                     </tr>
                 </thead>
                 <tbody>

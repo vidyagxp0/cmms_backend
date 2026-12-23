@@ -4,233 +4,11 @@
     <meta charset="utf-8">
     <title>{{ $header['report_title'] ?? 'Preventive Addendum Planner' }}</title>
     <style>
-        /* Page configuration */
-        @page {
-            size: A4 landscape;
-            margin: 85px 40px 65px 40px;
-        }
-        * {
-            box-sizing: border-box;
-        }
-        html, body {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-            background: #ffffff;
-            color: #173b66;
-            font-family: DejaVu Sans, sans-serif;
-            font-size: 9px;
-            line-height: 1.35;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-        }
-        /* Report layout */
-        .report-content {
-            width: 100%;
-            margin: 0;
-            padding: 0;
-        }
-        .report-banner {
-            width: 100%;
-            background: #ffffff;
-            color: #15375b;
-            border: 1px solid #d5deea;
-            text-align: center;
-            font-size: 13px;
-            font-weight: 700;
-            letter-spacing: .4px;
-            text-transform: uppercase;
-            padding: 10px 8px;
-            margin: 0 0 12px;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-        /* Common tables */
-        .meta-table, .field-table, .planner-table, .esign-table {
-            width: 100%;
-            border-collapse: collapse;
-            table-layout: fixed;
-        }
-        .meta-table {
-            margin-bottom: 10px;
-        }
-        .meta-table td {
-            border: 1px solid #cbd9e8;
-            padding: 7px 9px;
-            background: #f3f7fb;
-            font-size: 8px;
-        }
-        /* Section headings */
-        .section-heading, .section-title {
-            background: #eaf1f8;
-            color: #1e4268;
-            border: 1px solid #d4e0ed;
-            border-left: 4px solid #3674a5;
-            border-radius: 5px;
-            font-size: 10.5px;
-            font-weight: 700;
-            padding: 8px 10px;
-            margin: 12px 0 10px;
-            text-transform: uppercase;
-            letter-spacing: .4px;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-        /* Field tables */
-        .field-table {
-            margin-bottom: 10px;
-        }
-        .field-table td {
-            border: 1px solid #d1deeb;
-            padding: 7px 8px;
-            vertical-align: top;
-            overflow-wrap: break-word;
-        }
-        .field-label {
-            width: 17%;
-            background: #f1f6fb;
-            color: #174477;
-            font-weight: bold;
-        }
-        .field-value {
-            width: 33%;
-            background: #ffffff;
-            color: #243b53;
-        }
-        /* Planner table */
-        .planner-caption {
-            background: #f3f7fb;
-            border: 1px solid #cbd9e8;
-            padding: 7px 9px;
-            margin-bottom: 5px;
-            color: #174477;
-            font-size: 9px;
-            font-weight: bold;
-            page-break-after: avoid;
-            break-after: avoid;
-        }
-        .planner-table {
-            margin-bottom: 10px;
-        }
-        .planner-table th {
-            background: #dce9f6;
-            color: #174477;
-            border: 1px solid #aebfd2;
-            padding: 6px 2px;
-            text-align: center;
-            font-size: 7px;
-            font-weight: bold;
-            vertical-align: middle;
-            overflow-wrap: break-word;
-        }
-        .planner-table td {
-            border: 1px solid #c7d5e3;
-            padding: 5px 2px;
-            text-align: center;
-            font-size: 7px;
-            color: #243b53;
-            vertical-align: middle;
-            overflow-wrap: break-word;
-        }
-        .planner-table tbody.equipment-group {
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .planner-table tbody.equipment-group:nth-of-type(even) {
-            background: #f4f8fc;
-        }
-        .equipment-name {
-            font-weight: bold;
-            color: #174477;
-            text-align: left !important;
-        }
-        .equipment-code, .equipment-location, .equipment-remark {
-            text-align: left !important;
-        }
-        .schedule-label {
-            background: #f1f6fb;
-            color: #174477 !important;
-            font-weight: bold;
-            text-align: left !important;
-            padding-left: 4px !important;
-        }
-        .month-cell {
-            line-height: 1.4;
-        }
-        .planned-date {
-            color: #174477 !important;
-        }
-        .executed-date {
-            color: #27805b !important;
-        }
-        .frequency-value {
-            color: #243b53 !important;
-            font-size: 6.5px !important;
-        }
-        .empty-state {
-            text-align: center;
-            padding: 14px;
-            border: 1px dashed #b9cde0;
-            color: #64748b;
-            background: #f7fafd;
-        }
-        /* Electronic signature history */
-        .esign-section {
-            width: 100%;
-            margin: 12px 0 0;
-            padding: 0;
-        }
-        .esign-table {
-            margin: 8px 0 12px;
-        }
-        .esign-table th, .esign-table td {
-            border: 1px solid #d3dce7;
-            padding: 8px 9px;
-            text-align: left;
-            vertical-align: middle;
-            overflow-wrap: break-word;
-            font-size: 8px;
-        }
-        .esign-table th {
-            background: #24476b;
-            color: #ffffff;
-            font-weight: bold;
-        }
-        .esign-table td {
-            background: #ffffff;
-            color: #263449;
-        }
-        .esign-table tbody tr:nth-child(even) td {
-            background: #f5f8fc;
-        }
-        .esign-status {
-            color: #23734d;
-            font-weight: bold;
-        }
-        .empty-message {
-            color: #5b6b7e !important;
-            background: #f4f8fc !important;
-            text-align: center !important;
-        }
-        /* PDF pagination */
-        table {
-            page-break-inside: auto;
-            break-inside: auto;
-        }
-        thead {
-            display: table-header-group;
-        }
-        tbody {
-            display: table-row-group;
-        }
-        tr {
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
+        {!! file_get_contents(resource_path('views/Reports/CSS/PreventivePlanner.css')) !!}
     </style>
 </head>
 <body>
-    <div class="report-content">
+    <div class="page-wrap">
         {{-- Report title --}}
         <div class="report-banner">
             {{ $header['report_title'] ?? 'Preventive Addendum Planner' }}
@@ -254,12 +32,18 @@
                     $fields = array_values($section['fields'] ?? []);
                 @endphp
                 @if(count($fields))
-                    <table class="field-table">
+                    <table class="data-table field-table">
+                        <colgroup>
+                            <col style="width: 24%;">
+                            <col style="width: 26%;">
+                            <col style="width: 24%;">
+                            <col style="width: 26%;">
+                        </colgroup>
                         <tbody>
                             @foreach(array_chunk($fields, 2) as $fieldPair)
                                 <tr>
                                     @foreach($fieldPair as $field)
-                                        <td class="field-label">{{ $field['label'] ?? '-' }}</td>
+                                        <td class="field-name">{{ $field['label'] ?? '-' }}</td>
                                         <td class="field-value" @if(count($fieldPair) === 1) colspan="3" @endif>
                                             {{ $field['value'] ?? '-' }}
                                         </td>
@@ -269,82 +53,90 @@
                         </tbody>
                     </table>
                 @else
-                    <div class="empty-state">No information available.</div>
+                    <div class="empty-grid">No information available.</div>
                 @endif
             {{-- Maintenance planner --}}
             @elseif(($section['type'] ?? '') === 'planner')
                 <div class="planner-caption">
-                    Preventive Maintenance Schedule
+                    Preventive Maintenance Planner
                     @if(!empty($section['year']))
-                        &nbsp; | &nbsp; Year: {{ $section['year'] }}
+                        &nbsp;|&nbsp; For the Year {{ $section['year'] }}
                     @endif
-                    &nbsp; | &nbsp;
-                    Total Equipment: {{ count($section['rows'] ?? []) }}
+                    &nbsp;|&nbsp; Total Equipment {{ count($section['rows'] ?? []) }}
                 </div>
                 @if(!empty($section['rows']))
-                    <table class="planner-table">
-                        <thead>
-                            <tr>
-                                <th style="width: 2.5%;">Sr.</th>
-                                <th style="width: 11%;">Equipment Name</th>
-                                <th style="width: 8%;">Equipment ID</th>
-                                <th style="width: 7%;">Location</th>
-                                <th style="width: 7%;">Schedule</th>
-                                @foreach($section['months'] ?? [] as $month)
-                                    <th style="width: 5%;">
-                                        {{ substr($month['name'], 0, 3) }}
-                                    </th>
-                                @endforeach
-                                <th style="width: 4.5%;">Remark</th>
-                            </tr>
-                        </thead>
-                        @foreach($section['rows'] as $index => $row)
-                            <tbody class="equipment-group">
-                                {{-- Planned date --}}
+                    @php
+                        $plannerMonths = $section['months'] ?? [];
+                        $monthWidth = round(54 / max(count($plannerMonths), 1), 3);
+                    @endphp
+                    <div class="planner-chunk">
+                        <table class="planner-table">
+                            <thead>
                                 <tr>
-                                    <td rowspan="3">{{ $index + 1 }}</td>
-                                    <td rowspan="3" class="equipment-name">
-                                        {{ $row['name'] ?? '-' }}
-                                    </td>
-                                    <td rowspan="3" class="equipment-code">
-                                        {{ $row['code'] ?? '-' }}
-                                    </td>
-                                    <td rowspan="3" class="equipment-location">
-                                        {{ $row['location'] ?? '-' }}
-                                    </td>
-                                    <td class="schedule-label">Planned Date</td>
-                                    @foreach($section['months'] ?? [] as $month)
-                                        <td class="month-cell planned-date">
-                                            {{ $row['planned'][$month['key']] ?? '-' }}
-                                        </td>
+                                    <th style="width: 3%;">Sr. No.</th>
+                                    <th style="width: 14%;">Equipment Name</th>
+                                    <th style="width: 8%;">Equipment ID</th>
+                                    <th style="width: 7%;">Location</th>
+                                    <th style="width: 7%;">Calibration Dates</th>
+                                    @foreach($plannerMonths as $month)
+                                        <th class="month-head" style="width: {{ $monthWidth }}%;">
+                                            {{ $month['name'] }}
+                                        </th>
                                     @endforeach
-                                    <td rowspan="3" class="equipment-remark">
-                                        {{ $row['remark'] ?? '-' }}
-                                    </td>
+                                    <th style="width: 7%;">Remark</th>
                                 </tr>
-                                {{-- Executed date --}}
-                                <tr>
-                                    <td class="schedule-label">Executed</td>
-                                    @foreach($section['months'] ?? [] as $month)
-                                        <td class="month-cell executed-date">
-                                            {{ $row['executed'][$month['key']] ?? '-' }}
+                            </thead>
+                            @foreach($section['rows'] as $index => $row)
+                                <tbody class="equipment-group">
+                                    {{-- Planned date --}}
+                                    <tr>
+                                        <td class="info-cell" rowspan="3">{{ str_pad($index + 1, 2, '0', STR_PAD_LEFT) }}</td>
+                                        <td rowspan="3" class="info-cell left">
+                                            {{ $row['name'] ?? '-' }}
                                         </td>
-                                    @endforeach
-                                </tr>
-                                {{-- Maintenance frequency --}}
-                                <tr>
-                                    <td class="schedule-label">Frequency</td>
-                                    @foreach($section['months'] ?? [] as $month)
-                                        <td class="month-cell frequency-value">
-                                            {{ $row['frequency'][$month['key']] ?? '-' }}
+                                        <td rowspan="3" class="info-cell left">
+                                            {{ $row['code'] ?? '-' }}
                                         </td>
-                                    @endforeach
-                                </tr>
-                            </tbody>
-                        @endforeach
-                    </table>
+                                        <td rowspan="3" class="info-cell left">
+                                            {{ $row['location'] ?? '-' }}
+                                        </td>
+                                        <td class="label-cell label-planned">Planned</td>
+                                        @foreach($plannerMonths as $month)
+                                            @php $plannedDate = $row['planned'][$month['key']] ?? null; @endphp
+                                            <td class="date-planned {{ $plannedDate ? 'has-value' : '' }}">
+                                                {!! $plannedDate ? e($plannedDate) : '&nbsp;' !!}
+                                            </td>
+                                        @endforeach
+                                        <td rowspan="3" class="info-cell left">
+                                            {{ $row['remark'] ?? '-' }}
+                                        </td>
+                                    </tr>
+                                    {{-- Executed date --}}
+                                    <tr>
+                                        <td class="label-cell label-executed">Executed</td>
+                                        @foreach($plannerMonths as $month)
+                                            @php $executedDate = $row['executed'][$month['key']] ?? null; @endphp
+                                            <td class="date-executed {{ $executedDate ? 'has-value' : '' }}">
+                                                {!! $executedDate ? e($executedDate) : '&nbsp;' !!}
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                    {{-- Maintenance frequency --}}
+                                    <tr>
+                                        <td class="label-cell label-frequency">Frequency</td>
+                                        @foreach($plannerMonths as $month)
+                                            @php $frequencyValue = $row['frequency'][$month['key']] ?? null; @endphp
+                                            <td class="date-frequency {{ $frequencyValue ? 'has-value' : '' }}">
+                                                {!! $frequencyValue ? e($frequencyValue) : '&nbsp;' !!}
+                                            </td>
+                                        @endforeach
+                                    </tr>
+                                </tbody>
+                            @endforeach
+                        </table>
+                    </div>
                 @else
-                    <div class="empty-state">No equipment records available.</div>
+                    <div class="empty-grid">No equipment records available.</div>
                 @endif
             @endif
         @endforeach
@@ -355,9 +147,9 @@
                 <thead>
                     <tr>
                         <th style="width: 5%;">Sr. No.</th>
-                        <th style="width: 25%;">Signed By</th>
-                        <th style="width: 45%;">Activity</th>
-                        <th style="width: 25%;">Date & Time</th>
+                        <th style="width: 17%;">Signed By</th>
+                        <th style="width: 18%;">Activity</th>
+                        <th style="width: 12%;">Date & Time</th>
                     </tr>
                 </thead>
                 <tbody>

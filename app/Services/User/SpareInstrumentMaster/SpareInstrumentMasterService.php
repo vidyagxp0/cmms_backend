@@ -9,6 +9,8 @@ use App\Models\Activity;
 use App\Models\RecordActivityHistory;
 use App\Models\SpareInstrumentMaster;
 use App\Models\User;
+use App\Services\Notification\ActivityNotificationService;
+use App\Services\User\StageValidation\StageValidationService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
@@ -135,6 +137,9 @@ class SpareInstrumentMasterService
             );
 
             DB::commit();
+
+            /* Send creation notification */
+            ActivityNotificationService::notifyCreated($equipment, (int) $equipment->initiator_id);
 
             return ResponseHelper::success(
                 $equipment,
@@ -686,6 +691,14 @@ class SpareInstrumentMasterService
                 );
             }
 
+            /* Validate mandatory activity fields */
+            $validationError = StageValidationService::validateActivity($processRecord, (int) $activity->id);
+
+            if ($validationError !== null) {
+                DB::rollBack();
+                return ResponseHelper::error($validationError, 422);
+            }
+
             /* record activity history */
             RecordActivityHistory::create([
                 'spare_instrument_id' => $processRecord->id,
@@ -729,6 +742,9 @@ class SpareInstrumentMasterService
             );
 
             DB::commit();
+
+            ActivityNotificationService::notify($processRecord, $activity, $request->comment);
+            ActivityNotificationService::syncCompletedStage($processRecord, $activity);
 
             /* return updated process record */
             $processRecord->load([
