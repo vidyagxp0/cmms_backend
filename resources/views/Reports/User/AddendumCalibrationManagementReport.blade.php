@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>{{ $header['report_title'] ?? 'Addendum Calibration Management' }}</title>
+    <title>{{ $header['report_title'] ?? 'Addendum Calibration Report' }}</title>
     <style>
         {!! file_get_contents(resource_path('views/Reports/CSS/CalibrationReport.css')) !!}
         @page { size: A4 portrait; }

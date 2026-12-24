@@ -102,6 +102,7 @@ class UnplannedCalibrationManagementReport
 
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
                 'instrumentName',
+                'equipmentName',
                 'instrumentId',
                 'location',
                 'make',

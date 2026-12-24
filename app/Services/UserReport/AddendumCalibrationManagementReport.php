@@ -94,6 +94,7 @@ class AddendumCalibrationManagementReport
             ));
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
                 'instrumentName',
+                'equipmentName',
                 'instrumentId',
                 'location',
                 'make',
@@ -151,7 +152,7 @@ class AddendumCalibrationManagementReport
             $data = [
                 'header' => [
                     'company_name' => 'Shilpa Medicare Pvt Ltd',
-                    'report_title' => 'Addendum Calibration Management',
+                    'report_title' => 'Addendum Calibration Report',
                     'document_number' => self::getProcessFieldValue($processFields, 'documentNumber') ?? '-',
                     'document_type' => self::getProcessFieldValue($processFields, 'documentType') ?? '-',
                 ],

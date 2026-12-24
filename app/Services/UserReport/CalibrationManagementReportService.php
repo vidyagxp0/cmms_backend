@@ -93,7 +93,7 @@ class CalibrationManagementReportService
             ));
 
             $instrumentEquipmentFields = self::prepareReportFields(self::getFieldsByKeys($processFields, [
-                'previousCalibrationDate', 'nextCalibrationDate', 'instrumentName', 'instrumentId', 'make',
+                'previousCalibrationDate', 'nextCalibrationDate', 'equipmentName', 'instrumentName', 'instrumentId', 'make',
                 'instrumentRange', 'model', 'operatingRange', 'leastCount', 'accuracy', 'calibrationTestPoints',
                 'location', 'envTemperature', 'envHumidity', 'category',  'calibrationType', 'certificateAttachment',
             ]));

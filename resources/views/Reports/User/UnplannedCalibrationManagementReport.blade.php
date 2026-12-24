@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>{{ $header['report_title'] ?? 'Unplanned Calibration Management' }}</title>
+    <title>{{ 'Unplanned Calibration Report' }}</title>
 
     <style>
         {!! file_get_contents(resource_path('views/Reports/CSS/CalibrationReport.css')) !!}
