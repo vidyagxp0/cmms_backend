@@ -176,7 +176,7 @@ class UnplannedCalibrationManagementReport
             $data = [
                 'header' => [
                     'company_name' => 'Shilpa Medicare Pvt Ltd',
-                    'report_title' => $record->process?->name ?? 'Unplanned Calibration Management',
+                    'report_title' => 'Unplanned Calibration Report',
                     'document_number' => self::getProcessFieldValue($processFields, 'documentNumber') ?? '-',
                     'document_type' => self::getProcessFieldValue($processFields, 'documentType') ?? '-',
                 ],
