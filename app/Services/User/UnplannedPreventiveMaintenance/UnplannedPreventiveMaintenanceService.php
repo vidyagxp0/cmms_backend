@@ -30,6 +30,7 @@ class UnplannedPreventiveMaintenanceService
         DB::beginTransaction();
 
         try {
+            dd("test");
             $stageExists = Stage::where('id', $request->stage_id)
                 ->where('process_id', $request->process_id)
                 ->exists();
@@ -78,6 +79,9 @@ class UnplannedPreventiveMaintenanceService
                 'process_data' => $processData,
                 'equipment_id' => $request->equipment_id,
                 'frequency' => $request->frequency,
+                'is_child' => $request->is_child,
+                'parent_id' => $request->parent_id,
+                'planned_month' => $request->eligible_months,
             ]);
 
             /* Store grid data */
@@ -1192,7 +1196,7 @@ class UnplannedPreventiveMaintenanceService
             $processRecord->save();
             
             /* Update parent planner executed date */
-            if ((int) $activity->id === 75) {
+            if ((int) $activity->id === 85) {
                 PlannerExecutionHelper::updateExecutedDate($processRecord);
             }
             

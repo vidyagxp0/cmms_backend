@@ -189,28 +189,144 @@ class UnplannedPreventivePlannerService
                 'checklistRecords'
             ])->findOrFail($id);
 
-            /* Fetch selected disabled equipment */
-            $processRecord->disabled_equipments =
-                MasterHelper::getDisabledEquipments($processRecord);
+            $months = [
+                'jan', 'feb', 'mar', 'apr', 'may', 'jun',
+                'jul', 'aug', 'sep', 'oct', 'nov', 'dec'
+            ];
 
-            return ResponseHelper::success(
-                $processRecord,
-                'Process record fetched successfully.'
-            );
+            /* Frequency tolerance days */
+            $frequencyDays = [
+                'monthly' => 7,
+                'quarterly' => 7,
+                'half-yearly' => 15,
+                'yearly' => 30,
+                'two-yearly' => 30,
+                'five-yearly' => 30,
+                '2-yearly' => 30,
+                '5-yearly' => 30
+            ];
+
+            $today = \Carbon\Carbon::today('Asia/Kolkata');
+
+            /* Fetch existing child records */
+            $childRecords = ProcessRecord::where('parent_id', $id)
+                ->where('is_child', 1)
+                ->get(['row_id', 'planned_month'])
+                ->groupBy('row_id');
+
+            foreach ($processRecord->gridRecords as $gridRecord) {
+                $gridData = $gridRecord->grid_data ?? [];
+
+                if (is_string($gridData)) {
+                    $gridData = json_decode($gridData, true) ?? [];
+                }
+
+                foreach ($gridData as &$row) {
+                    if (!is_array($row)) {
+                        continue;
+                    }
+
+                    /* Extract valid row ID */
+                    $rowId = $row['row_id'] ?? null;
+
+                    if (is_array($rowId)) {
+                        $rowId = $rowId['value'] ?? null;
+                    }
+
+                    $eligibleMonths = [];
+                    $scheduledMonths = [];
+
+                    /* Validate row ID */
+                    if ((!is_string($rowId) && !is_int($rowId)) || $rowId === '') {
+                        $row['allow_child_creation'] = false;
+                        $row['eligible_months'] = [];
+                        continue;
+                    }
+
+                    /* Get created months */
+                    $createdMonths = $childRecords
+                        ->get($rowId, collect())
+                        ->pluck('planned_month')
+                        ->filter()
+                        ->map(fn($month) => strtolower(trim($month)))
+                        ->unique()
+                        ->values()
+                        ->toArray();
+
+                    /* Prepare planned schedules */
+                    foreach ($months as $month) {
+                        $plannedDate = $row[$month . '_planned']['value'] ?? null;
+                        $frequency = $row[$month . '_frequency']['value'] ?? '';
+
+                        if (empty($plannedDate)) {
+                            continue;
+                        }
+
+                        $frequency = str_replace(' ', '-', strtolower(trim($frequency)));
+                        $allowedDays = $frequencyDays[$frequency] ?? null;
+                        $date = \Carbon\Carbon::parse($plannedDate, 'Asia/Kolkata')->startOfDay();
+
+                        $scheduledMonths[] = [
+                            'month' => $month,
+                            'date' => $date,
+                            'allowed_days' => $allowedDays
+                        ];
+                    }
+
+                    /* Sort by planned date */
+                    $scheduledMonths = collect($scheduledMonths)
+                        ->sortBy(fn($item) => $item['date']->timestamp)
+                        ->values();
+
+                    /* Validate sequential child creation */
+                    foreach ($scheduledMonths as $schedule) {
+                        $month = $schedule['month'];
+                        $date = $schedule['date'];
+                        $allowedDays = $schedule['allowed_days'];
+
+                        /* Skip already created months */
+                        if (in_array($month, $createdMonths, true)) {
+                            continue;
+                        }
+
+                        /* Validate schedule frequency */
+                        if ($allowedDays === null) {
+                            break;
+                        }
+
+                        /* Calculate earliest creation date */
+                        $startDate = $date->copy()->subDays($allowedDays);
+
+                        /* Allow overdue child creation */
+                        if ($today->greaterThanOrEqualTo($startDate)) {
+                            $eligibleMonths[] = $month;
+                        }
+
+                        /* Prevent skipping pending schedules */
+                        break;
+                    }
+
+                    /* Set child creation flags */
+                    $row['allow_child_creation'] = !empty($eligibleMonths);
+                    $row['eligible_months'] = $eligibleMonths;
+                }
+
+                unset($row);
+
+                $gridRecord->grid_data = $gridData;
+            }
+
+            /* Fetch selected disabled equipment */
+            $processRecord->disabled_equipments = MasterHelper::getDisabledEquipments($processRecord);
+
+            return ResponseHelper::success($processRecord, 'Process record fetched successfully.');
 
         } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
-            return ResponseHelper::error(
-                'Process record not found.',
-                404
-            );
-
-        } catch (\Exception $e) {
+            return ResponseHelper::error('Process record not found.', 404);
+        } catch (\Throwable $e) {
             report($e);
 
-            return ResponseHelper::error(
-                'Failed to fetch unplanned preventive planner record.',
-                500
-            );
+            return ResponseHelper::error('Failed to fetch unplanned preventive planner record.', 500);
         }
     }
 
