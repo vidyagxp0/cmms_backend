@@ -59,10 +59,17 @@ class PlannerExecutionHelper
 
             /* Find matching grid row */
             foreach ($gridData as $index => $row) {
-                if (
-                    !is_array($row) ||
-                    (string) ($row['row_id'] ?? '') !== (string) $record->row_id
-                ) {
+                if (!is_array($row)) {
+                    continue;
+                }
+
+                $rowId = $row['row_id'] ?? null;
+
+                if (is_array($rowId)) {
+                    $rowId = $rowId['value'] ?? null;
+                }
+
+                if (!is_scalar($rowId) || (string) $rowId !== (string) $record->row_id) {
                     continue;
                 }
 
