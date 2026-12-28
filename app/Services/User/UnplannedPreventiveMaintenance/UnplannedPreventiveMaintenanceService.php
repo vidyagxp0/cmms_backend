@@ -30,7 +30,6 @@ class UnplannedPreventiveMaintenanceService
         DB::beginTransaction();
 
         try {
-            dd("test");
             $stageExists = Stage::where('id', $request->stage_id)
                 ->where('process_id', $request->process_id)
                 ->exists();
@@ -155,7 +154,7 @@ class UnplannedPreventiveMaintenanceService
             DB::rollBack();
 
             return ResponseHelper::error(
-                'Failed to create process record.',
+                $e->getMessage(),
                 500
             );
         }
