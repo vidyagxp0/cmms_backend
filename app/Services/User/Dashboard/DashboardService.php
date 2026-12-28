@@ -18,10 +18,19 @@ class DashboardService
 
         $processNames = [
             'Calibration Planner',
-            'Preventive Maintenance Planner',
-            'Preventive Maintenance',
             'Calibration Management',
-            'Field Instrument Calibration Addendum',
+            'Addendum Calibration',
+            'Addendum Calibration Management',
+            'Unplanned Calibration Planner',
+            'Unplanned Calibration Management',
+
+            /* preventive process planner */
+            'Preventive Planner',
+            'Preventive Maintenance',
+            'Addendum Preventive',
+            'Addendum Preventive Maintenance',
+            'Unplanned Preventive Planner',
+            'Unplanned Preventive Maintenance'
         ];
 
         $processes = DB::table('processes')
@@ -85,29 +94,66 @@ class DashboardService
     private function getProcessStageIds()
     {
         return [
+            /* calibration stages */
             'Calibration Planner' => [
                 'Opened' => [1],
                 'Closed - Done' => [5],
             ],
-
-            'Preventive Maintenance Planner' => [
-                'Opened' => [7],
-                'Closed - Done' => [11],
-            ],
-
-            'Preventive Maintenance' => [
-                'Opened' => [13],
-                'Closed - Done' => [17],
-            ],
-
+            
             'Calibration Management' => [
-                'Opened' => [19],
-                'Closed - Done' => [22],
+                'Opened' => [7],
+                'Closed - Done' => [10],
             ],
-
-            'Field Instrument Calibration Addendum' => [
-                'Opened' => [40],
-                'Closed - Done' => [44],
+                        
+            'Addendum Calibration' => [
+                'Opened' => [12],
+                'Closed - Done' => [16],
+            ],
+                        
+            'Addendum Calibration Management' => [
+                'Opened' => [18],
+                'Closed - Done' => [21],
+            ],
+                        
+            'Unplanned Calibration Planner' => [
+                'Opened' => [23],
+                'Closed - Done' => [24],
+            ],
+                        
+            'Unplanned Calibration Management' => [
+                'Opened' => [26],
+                'Closed - Done' => [29],
+            ],
+                  
+            /* preventive stages */
+            'Preventive Planner' => [
+                'Opened' => [31],
+                'Closed - Done' => [35],
+            ],
+                        
+            'Preventive Maintenance' => [
+                'Opened' => [37],
+                'Closed - Done' => [43],
+            ],
+                        
+            'Addendum Preventivet' => [
+                'Opened' => [45],
+                'Closed - Done' => [49],
+            ],
+                        
+            'Addendum Preventive Maintenance' => [
+                'Opened' => [51],
+                'Closed - Done' => [57],
+            ],
+                        
+            'Unplanned Preventive Planner' => [
+                'Opened' => [59],
+                'Closed - Done' => [60],
+            ],
+                        
+            'Unplanned Preventive Maintenance' => [
+                'Opened' => [62],
+                'Closed - Done' => [66],
             ],
         ];
     }

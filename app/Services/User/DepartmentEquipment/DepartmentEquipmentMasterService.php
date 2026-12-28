@@ -62,6 +62,11 @@ class DepartmentEquipmentMasterService
                     });
                 })
                 ->when($request->department_id, fn ($query, $departmentId) => $query->where('department_id', $departmentId))
+                ->when($request->filled('status'), function ($query) use ($request) {
+                    $query->whereHas('stage', function ($q) use ($request) {
+                        $q->where('name', $request->status);
+                    });
+                })
                 ->with('stage', 'process', 'initiator', 'department')
                 ->orderByDesc('id')
                 ->paginate($request->per_page ?? 10);
