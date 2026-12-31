@@ -172,6 +172,77 @@ class ProcessRecordService
     /* build a record number like "CP/24/003" from the process name, year, and yearly count */
     public static function getGeneratedRecordNumber($processId)
     {
+        /* Generate calibration planner number */
+        if ((int) $processId === 1) {
+            Process::whereKey($processId)->lockForUpdate()->firstOrFail();
+
+            $now = \Carbon\CarbonImmutable::now('Asia/Kolkata');
+            $prefix = 'CP/' . $now->format('y') . '/';
+            $maxSequence = 0;
+
+            $records = ProcessRecord::where('process_id', $processId)
+                ->lockForUpdate()
+                ->get(['process_data']);
+
+            foreach ($records as $record) {
+                foreach ($record->process_data ?? [] as $field) {
+                    if (($field['key'] ?? null) !== 'recordNumber') {
+                        continue;
+                    }
+
+                    $number = (string) ($field['value'] ?? '');
+
+                    if (str_starts_with($number, $prefix)) {
+                        $sequence = substr($number, strlen($prefix));
+
+                        if (ctype_digit($sequence)) {
+                            $maxSequence = max($maxSequence, (int) $sequence);
+                        }
+                    }
+                }
+            }
+
+            return $prefix . str_pad($maxSequence + 1, 3, '0', STR_PAD_LEFT);
+        }
+
+        /* Generate yearly planner number */
+        if ((int) $processId === 7) {
+            Process::whereKey($processId)->lockForUpdate()->firstOrFail();
+
+            $now = \Carbon\CarbonImmutable::now('Asia/Kolkata');
+            $start = $now->startOfYear();
+            $end = $start->addYear();
+
+            $prefix = 'PP/' . $now->format('y') . '/';
+            $maxSequence = 0;
+
+            $records = ProcessRecord::where('process_id', $processId)
+                ->where('created_at', '>=', $start->utc()->toDateTimeString())
+                ->where('created_at', '<', $end->utc()->toDateTimeString())
+                ->select('process_data')
+                ->cursor();
+
+            foreach ($records as $record) {
+                foreach ($record->process_data ?? [] as $field) {
+                    if (($field['key'] ?? null) !== 'recordNumber') {
+                        continue;
+                    }
+
+                    $number = (string) ($field['value'] ?? '');
+
+                    if (str_starts_with($number, $prefix)) {
+                        $sequence = substr($number, strlen($prefix));
+
+                        if (ctype_digit($sequence)) {
+                            $maxSequence = max($maxSequence, (int) $sequence);
+                        }
+                    }
+                }
+            }
+
+            return $prefix . str_pad($maxSequence + 1, 3, '0', STR_PAD_LEFT);
+        }
+
         $process = Process::findOrFail($processId);
         $words = explode(' ', trim($process->name));
 

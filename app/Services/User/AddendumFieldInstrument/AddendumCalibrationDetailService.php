@@ -4,6 +4,7 @@ namespace App\Services\User\AddendumFieldInstrument;
 
 use App\Helpers\MasterHelper;
 use App\Helpers\ResponseHelper;
+use App\Helpers\YearlyCalibrationHelper;
 use App\Models\ProcessRecord;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -70,6 +71,8 @@ class AddendumCalibrationDetailService
         $children = self::findCalibrationChildren($planner->id);
         $qaDates = self::findQaDates($children->pluck('id')->all());
 
+        $rollover = YearlyCalibrationHelper::metadata($planner->id);
+
         foreach ($planner->gridRecords as $gridRecord) {
             $original = self::decodeGridData($gridRecord->grid_data);
 
@@ -90,6 +93,12 @@ class AddendumCalibrationDetailService
                     $children,
                     $qaDates
                 );
+
+                /* Prevent transferred child creation */
+                if (YearlyCalibrationHelper::isTransferred($row, $rollover['source'][self::resolveRowId($row, $index)] ?? null)) {
+                    $rows[$index] = self::writeGridValue($rows[$index], 'can_create_first_child', false);
+                    $rows[$index] = self::writeGridValue($rows[$index], 'can_create_second_child', false);
+                }
             }
 
             if ($rows !== $original) {

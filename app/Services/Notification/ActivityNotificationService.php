@@ -119,7 +119,11 @@ class ActivityNotificationService
     ];
 
     /* notify all the users sharing the same role as the initiator */
-    public static function notifyCreated(Model $record, int $initiatorId): void
+    public static function notifyCreated(
+        Model $record,
+        int $initiatorId,
+        ?User $performedBy = null
+    ): void
     {
         try {
             $record->loadMissing(['process', 'stage']);
@@ -161,7 +165,7 @@ class ActivityNotificationService
                     $role,
                     $record,
                     null,
-                    $initiator,
+                    $performedBy ?? $initiator,
                     null
                 );
             }

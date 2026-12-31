@@ -5,6 +5,7 @@ namespace App\Services\User\CalibrationPlanner;
 use App\Helpers\CalibrationDateHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
+use App\Helpers\YearlyCalibrationHelper;
 use App\Services\Notification\ActivityNotificationService;
 use App\Services\User\ProcessRecordService;
 use App\Http\Requests\User\RecordActivityRequest;
@@ -33,6 +34,14 @@ class CalibrationManagementService
         DB::beginTransaction();
 
         try {
+            /* Validate annual child creation */
+            $rolloverError = YearlyCalibrationHelper::childCreationError($request->parent_id, $request->row_id);
+
+            if ($rolloverError !== null) {
+                DB::rollBack();
+                return ResponseHelper::error($rolloverError, 422);
+            }
+
             $stageExists = Stage::where('id', $request->stage_id)
                 ->where('process_id', $request->process_id)
                 ->exists();
@@ -292,6 +301,9 @@ class CalibrationManagementService
         $childRowId = trim((string) $rowId);
         $plannedDate = null;
         $category = null;
+        $preservedNextDate = null;
+
+        $rollover = YearlyCalibrationHelper::metadata($parent->id);
 
         /* find the planner row with the same row_id (read only, parent is never changed) */
         foreach ($parent->gridRecords as $parentGrid) {
@@ -320,6 +332,12 @@ class CalibrationManagementService
                     ['category', 'instrumentCategory']
                 );
 
+                /* Preserve annual planner date */
+                $preservedNextDate = YearlyCalibrationHelper::preservedNextDate(
+                    $row,
+                    $rollover['target'][$parentRowId] ?? null
+                );
+
                 break 2;
             }
         }
@@ -341,9 +359,9 @@ class CalibrationManagementService
             return $processData;
         }
 
-        $nextDate = $planned->copy()
-            ->addMonthsNoOverflow($months)
-            ->format(self::NEXT_DATE_FORMAT);
+        $nextDate = $preservedNextDate
+            ? $preservedNextDate->format(self::NEXT_DATE_FORMAT)
+            : $planned->copy()->addMonthsNoOverflow($months)->format(self::NEXT_DATE_FORMAT);
 
         /* write into the child's process_data */
         $found = false;

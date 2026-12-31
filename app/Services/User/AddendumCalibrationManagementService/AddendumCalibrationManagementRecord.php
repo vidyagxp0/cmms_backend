@@ -6,6 +6,7 @@ use App\Helpers\CalibrationDateHelper;
 use App\Helpers\CalibrationManagementNextDateHelper;
 use App\Helpers\ResponseHelper;
 use App\Helpers\StageMoveLogHelper;
+use App\Helpers\YearlyCalibrationHelper;
 use App\Services\Notification\ActivityNotificationService;
 use App\Services\User\AddendumFieldInstrument\AddendumCalibrationDetailService;
 use App\Services\User\ProcessRecordService;
@@ -31,6 +32,14 @@ class AddendumCalibrationManagementRecord
         DB::beginTransaction();
 
         try {
+            /* Validate annual child creation */
+            $rolloverError = YearlyCalibrationHelper::childCreationError($request->parent_id, $request->row_id);
+
+            if ($rolloverError !== null) {
+                DB::rollBack();
+                return ResponseHelper::error($rolloverError, 422);
+            }
+
             $stageExists = Stage::where('id', $request->stage_id)
                 ->where('process_id', $request->process_id)
                 ->exists();

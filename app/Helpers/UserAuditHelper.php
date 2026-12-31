@@ -39,10 +39,11 @@ class UserAuditHelper
         $recordId = null,
         $oldValue = null,
         $newValue = null,
-        ?string $model = null
+        ?string $model = null,
+        ?int $actorId = null
     ) {
         return Audit::create([
-            'user_id' => Auth::id(),
+            'user_id' => $actorId ?? Auth::id(),
             'module' => $module,
             'model' => $model,
             'action' => $action,

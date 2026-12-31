@@ -4,6 +4,7 @@ namespace App\Services\User\CalibrationPlanner;
 
 use App\Helpers\MasterHelper;
 use App\Helpers\ResponseHelper;
+use App\Helpers\YearlyCalibrationHelper;
 use App\Models\ProcessRecord;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -73,6 +74,8 @@ class CalibrationPlannerDetailService
             : self::findCalibrationChildren($followUps->pluck('id')->all(), $planner->process_id);
         $qaDates = self::findQaDates($children->concat($followChildren)->pluck('id')->all());
 
+        $rollover = YearlyCalibrationHelper::metadata($planner->id);
+
         foreach ($planner->gridRecords as $gridRecord) {
             $original = self::decodeGridData($gridRecord->grid_data);
             if (empty($original)) {
@@ -82,7 +85,23 @@ class CalibrationPlannerDetailService
             $rows = $original;
             foreach ($rows as $index => $row) {
                 if (is_array($row)) {
-                    $rows[$index] = self::buildGridRow($row, $index, $children, $followUps, $followChildren, $qaDates);
+                    $rowId = self::resolveRowId($row, $index);
+
+                    $rows[$index] = self::buildGridRow(
+                        $row,
+                        $index,
+                        $children,
+                        $followUps,
+                        $followChildren,
+                        $qaDates,
+                        $rollover['target'][$rowId] ?? null
+                    );
+
+                    /* Prevent transferred child creation */
+                    if (YearlyCalibrationHelper::isTransferred($row, $rollover['source'][$rowId] ?? null)) {
+                        $rows[$index] = self::writeGridValue($rows[$index], 'can_create_first_child', false);
+                        $rows[$index] = self::writeGridValue($rows[$index], 'can_create_second_child', false);
+                    }
                 }
             }
 
@@ -97,12 +116,19 @@ class CalibrationPlannerDetailService
     }
 
     /* build calibration grid row */
-    private static function buildGridRow(array $row, $index, Collection $children, Collection $followUps, Collection $followChildren, array $qaDates): array
+    private static function buildGridRow(array $row, $index, Collection $children, Collection $followUps, Collection $followChildren, array $qaDates, $rollover = null): array
     {
         $rowId = (string) self::resolveRowId($row, $index);
         $planned = self::parsePlannerDate(self::readGridValue($row, 'plannedDate'));
         $months = self::resolveCategoryMonths(self::readGridValue($row, 'category'));
         $next = ($planned && $months) ? $planned->copy()->addMonthsNoOverflow($months) : null;
+
+        /* Preserve annual planner dates */
+        $preservedNext = YearlyCalibrationHelper::preservedNextDate($row, $rollover);
+
+        if ($preservedNext) {
+            $next = Carbon::parse($preservedNext->toDateString())->startOfDay();
+        }
 
         $rowChildren = self::sortChildren(
             $children->filter(fn($child) => (string) $child->row_id === $rowId)
